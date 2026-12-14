@@ -1,0 +1,1359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sphera · 1655 Labs</title>
+<meta name="claude:search" content="Sphera, a generative gradient avatar maker: type any word and it turns into a unique animated mesh-gradient or dither avatar. Pick shapes like squircle, hexagon, blob, text or an uploaded logo, add grain, gloss, a glow ring or a status dot. Export as PNG, MP4 video or GIF, or as an Instagram post card, phone wallpaper or X header. Dark, minimal studio tool, similar to Boring Avatars or a profile picture generator.">
+<style>
+  :root{
+    --bg:#0a0a0a; --card:#131313; --card2:#181818; --line:#232323; --line2:#2e2e2e;
+    --text:#ededed; --mute:#8a8a8a; --dim:#5c5c5c;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+    --sans: "Neue Haas Grotesk Display Pro", "Helvetica Neue", Helvetica, Inter, Arial, system-ui, sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+  button,input,textarea,select{font:inherit;color:inherit}
+  button{cursor:pointer}
+  ::selection{background:#ffffff22}
+
+  header{display:flex;align-items:center;justify-content:space-between;padding:18px 24px;position:sticky;top:0;z-index:20;background:linear-gradient(var(--bg) 70%, transparent)}
+  .brand{display:flex;align-items:center;gap:12px;font-size:14px;text-decoration:none;color:var(--text)}
+  .brand .mark{font-weight:800;font-size:22px;letter-spacing:-.06em;line-height:1}
+  .brand .sep{width:1px;height:16px;background:var(--line2)}
+  .brand .sub{font-weight:500;color:var(--mute);letter-spacing:-.01em}
+  .studio{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--card2);font-size:12.5px;font-weight:500;color:#d6d6d6;text-decoration:none;transition:background .15s}
+  .studio:hover{background:#1f1f1f;color:#fff}
+  .studio .dot{width:7px;height:7px;border-radius:50%;background:#3ddc84;box-shadow:0 0 0 3px #3ddc8422}
+  .iconbtn{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:999px;border:0;background:transparent;color:var(--mute)}
+  .iconbtn:hover{background:#ffffff10;color:var(--text)}
+  .iconbtn:active{transform:scale(.94)}
+  .iconbtn svg{width:15px;height:15px}
+
+  .hero{text-align:center;padding:24px 16px 28px}
+  .hero h1{margin:0;font-size:clamp(34px,5.4vw,64px);letter-spacing:-.05em;line-height:.98;font-weight:700}
+  .hero .eyebrow{display:inline-block;margin-bottom:16px;font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+  .hero p{margin:12px auto 0;max-width:540px;color:var(--mute);font-size:14px;line-height:1.55}
+
+  main{max-width:1320px;margin:0 auto;padding:0 20px 80px}
+  .top{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(320px,.75fr);gap:10px;align-items:start}
+  @media (max-width:900px){.top{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid #1c1c1c;border-radius:18px;--cut:#131313}
+
+  /* stage */
+  .stage{position:sticky;top:76px;min-height:640px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:56px 24px 64px;overflow:hidden}
+  @media (max-width:900px){.stage{position:relative;top:0}}
+  .stage .corner{position:absolute;top:16px;font-family:var(--mono);font-size:11px;color:var(--dim)}
+  .stage .corner.l{left:18px}.stage .corner.r{right:18px}
+  #bigWrap{display:grid;place-items:center;min-height:340px}
+  .seedInput{margin-top:22px;width:min(420px,100%);text-align:center;background:transparent;border:0;outline:0;font-size:15px;color:var(--text);padding:8px;border-bottom:1px solid transparent}
+  .seedInput::placeholder{color:var(--dim)}
+  .seedInput:focus{border-bottom-color:var(--line2)}
+  .actions{display:flex;gap:6px;margin-top:14px;flex-wrap:wrap;justify-content:center}
+  .pill{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:34px;padding:0 13px;border-radius:999px;border:1px solid var(--line);background:var(--card2);font-size:12.5px;color:#d6d6d6;transition:background .15s, transform .12s;white-space:nowrap}
+  .pill:hover{background:#1f1f1f}
+  .pill:active{transform:scale(.97)}
+  .pill svg{width:14px;height:14px}
+  .pill.primary{background:#f2f2f2;color:#0a0a0a;border-color:#f2f2f2}
+  .pill.primary:hover{background:#fff}
+  .pill.busy{background:#1b1b1b;color:#cfcfcf;border-color:var(--line2);pointer-events:none}
+  .paletteRow{display:flex;align-items:center;gap:10px;margin-top:22px;flex-wrap:wrap;justify-content:center}
+  .chip{display:inline-flex;align-items:center;gap:6px;padding:4px 9px 4px 4px;border-radius:999px;background:var(--card2);border:1px solid var(--line);font-family:var(--mono);font-size:11px;color:#bdbdbd}
+  .chip i{width:16px;height:16px;border-radius:50%;display:block}
+  .chip:hover{border-color:var(--line2);color:var(--text)}
+  .harmony{font-family:var(--mono);font-size:11px;color:var(--dim)}
+  .twins{position:absolute;bottom:16px;right:16px;display:flex;gap:6px}
+  .twin{display:flex;flex-direction:column;align-items:center;gap:5px;background:transparent;border:1px solid transparent;border-radius:12px;padding:7px 7px 4px;--cut:#131313}
+  .twin span{font-size:10px;color:var(--dim);font-family:var(--mono)}
+  .twin.on{border-color:var(--line2);background:var(--card2);--cut:#181818}
+  .twin.on span{color:var(--text)}
+  .hint{position:absolute;bottom:20px;left:18px;font-family:var(--mono);font-size:10.5px;color:var(--dim);max-width:60%}
+  .hint kbd{border:1px solid var(--line2);border-radius:4px;padding:0 4px;color:var(--mute)}
+
+  /* avatar element */
+  .av{position:relative;display:inline-block;flex:none}
+  .av .avatar{position:absolute;display:block;overflow:hidden;-webkit-mask-size:100% 100%;mask-size:100% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat}
+  .av .avatar canvas{display:block;width:100%;height:100%}
+  .av .avatar.dither canvas{image-rendering:pixelated}
+  .av .ringglow{position:absolute;inset:0;pointer-events:none}
+  .av .ring{position:absolute;inset:0;-webkit-mask-size:100% 100%;mask-size:100% 100%}
+  .av .grain{position:absolute;inset:-40%;background-image:var(--noise);background-size:160px 160px;mix-blend-mode:overlay;pointer-events:none}
+  body.moving .av .grain{animation:grain .5s steps(5) infinite}
+  @keyframes grain{0%{transform:translate(0,0)}20%{transform:translate(-9%,5%)}40%{transform:translate(6%,-7%)}60%{transform:translate(-4%,8%)}80%{transform:translate(8%,3%)}100%{transform:translate(0,0)}}
+  .av .gloss{position:absolute;inset:0;pointer-events:none}
+  .av .sdot{position:absolute;border-radius:50%;box-shadow:0 0 0 var(--b) var(--cut,#131313)}
+  body.moving .av .sdot.online::after{content:"";position:absolute;inset:0;border-radius:50%;background:inherit;animation:ping 1.8s cubic-bezier(0,0,.2,1) infinite}
+  @keyframes ping{0%{transform:scale(1);opacity:.7}80%,100%{transform:scale(2.2);opacity:0}}
+
+  /* controls */
+  .controls{padding:6px 0}
+  .group{padding:16px 18px;border-bottom:1px solid #1c1c1c}
+  .group:last-child{border-bottom:0}
+  .label{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--mute);margin-bottom:10px}
+  .label output{font-family:var(--mono);color:var(--text);font-size:11.5px}
+  .seg{display:flex;background:#0e0e0e;border:1px solid var(--line);border-radius:10px;padding:3px;gap:3px}
+  .seg.grid4{display:grid;grid-template-columns:repeat(4,1fr)}
+  .seg button{flex:1;height:30px;border:0;border-radius:7px;background:transparent;color:var(--mute);font-size:12.5px;transition:background .15s,color .15s;white-space:nowrap;padding:0 6px}
+  .seg button.on{background:#262626;color:var(--text)}
+  .seg button:hover:not(.on){color:#cfcfcf}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:22px;background:transparent}
+  input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:#262626}
+  input[type=range]::-moz-range-track{height:4px;border-radius:4px;background:#262626}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#f2f2f2;margin-top:-6px;border:0;box-shadow:0 0 0 4px #ffffff14}
+  input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#f2f2f2;border:0}
+  .row{display:flex;gap:8px;align-items:center}
+  .switch{position:relative;width:36px;height:20px;border-radius:999px;background:#2a2a2a;border:0;flex:none;transition:background .2s}
+  .switch::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#bdbdbd;transition:transform .2s cubic-bezier(.2,.8,.2,1),background .2s}
+  .switch.on{background:#f2f2f2}
+  .switch.on::after{transform:translateX(16px);background:#0a0a0a}
+  .toggleRow{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;color:#cfcfcf;gap:12px}
+  .toggleRow small{display:block;color:var(--dim);font-size:11px;margin-top:2px}
+  .fin + .fin{margin-top:14px}
+  .fin input[type=range]{margin-top:6px}
+  .sub{margin-top:10px}
+  .txt{width:100%;height:34px;border-radius:9px;background:#0e0e0e;border:1px solid var(--line);padding:0 11px;font-size:12.5px;outline:0}
+  .txt:focus{border-color:var(--line2)}
+  .file{position:relative;overflow:hidden}
+  .file input{position:absolute;inset:0;opacity:0;cursor:pointer}
+  .colors{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+  .colors.off{opacity:.35;pointer-events:none}
+  .cswatch{position:relative;width:34px;height:34px;border-radius:10px;border:1px solid #ffffff18;overflow:hidden}
+  .cswatch input{position:absolute;inset:-8px;width:50px;height:50px;border:0;padding:0;cursor:pointer;opacity:0}
+  .cswatch .x{position:absolute;top:-1px;right:-1px;width:14px;height:14px;border-radius:0 9px 0 6px;border:0;background:#000a;color:#fff;font-size:10px;line-height:14px;padding:0;display:none}
+  .cswatch:hover .x{display:block}
+  .cadd{width:34px;height:34px;border-radius:10px;border:1px dashed var(--line2);background:transparent;color:var(--mute);font-size:16px}
+  .presets{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+  .preset{display:flex;align-items:center;gap:4px;height:26px;padding:0 9px 0 6px;border-radius:999px;border:1px solid var(--line);background:transparent;font-size:11px;color:var(--mute)}
+  .preset i{display:flex}.preset i b{width:9px;height:9px;border-radius:50%;margin-left:-3px;border:1px solid var(--card)}
+  .preset:hover{color:var(--text);border-color:var(--line2)}
+  select{width:100%;height:34px;border-radius:9px;background:#0e0e0e;border:1px solid var(--line);padding:0 10px;font-size:12.5px}
+  .off{opacity:.35;pointer-events:none}
+  pre.code{margin:0;background:#0d0d0d;border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-family:var(--mono);font-size:11.5px;line-height:1.6;color:#cfcfcf;white-space:pre-wrap;word-break:break-word}
+  pre.code .k{color:#7d7d7d}
+  pre.code .t{color:#fff}
+  pre.code .a{color:#9fb7ff}
+  pre.code .v{color:#ffcf8a}
+  .codeHead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+
+  /* export studio */
+  .exp{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,440px);margin-top:10px;overflow:hidden}
+  @media (max-width:900px){.exp{grid-template-columns:1fr}}
+  .expPreview{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:40px 24px;min-height:440px;border-right:1px solid #1c1c1c;
+    background-color:#0f0f0f;background-image:linear-gradient(45deg,#151515 25%,transparent 25%),linear-gradient(-45deg,#151515 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#151515 75%),linear-gradient(-45deg,transparent 75%,#151515 75%);background-size:22px 22px;background-position:0 0,0 11px,11px -11px,-11px 0}
+  .expPreview .t{position:absolute;top:16px;left:18px;font-family:var(--mono);font-size:11px;color:var(--dim)}
+  #expCanvas{display:block;border-radius:6px;box-shadow:0 20px 60px #00000080}
+  .expMeta{font-family:var(--mono);font-size:11px;color:var(--mute)}
+  .expOpts{padding:18px}
+  .expOpts .blk + .blk{margin-top:16px}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .tf{display:grid;gap:6px}
+  .note{font-size:11px;color:var(--dim);margin-top:8px;line-height:1.45}
+  .expBtn{width:100%;height:42px;margin-top:18px;font-size:13.5px;font-weight:600}
+
+  /* tabs */
+  .tabs{display:flex;align-items:center;justify-content:space-between;margin:34px 2px 12px;gap:12px;flex-wrap:wrap}
+  .tabs .seg{width:auto}
+  .tabs .seg button{padding:0 16px;flex:none}
+  .panel{display:none}
+  .panel.on{display:block}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+  .tile{position:relative;aspect-ratio:1;display:grid;place-items:center;border-radius:18px;background:var(--card);border:1px solid #1c1c1c;cursor:pointer;transition:border-color .2s;--cut:#131313}
+  .tile:hover{border-color:#2a2a2a}
+  .tile.sel{border-color:#3a3a3a}
+  .tile .n,.tile .s{position:absolute;top:12px;font-family:var(--mono);font-size:10.5px;color:var(--dim)}
+  .tile .n{left:14px}.tile .s{right:14px;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tile .av{transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+  .tile:hover .av{transform:scale(1.08)}
+  .more{display:flex;justify-content:center;margin-top:16px}
+  .sizes{display:flex;align-items:flex-end;justify-content:center;gap:clamp(14px,3vw,40px);flex-wrap:wrap;padding:56px 24px 44px}
+  .sizes figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:12px}
+  .sizes figcaption{font-family:var(--mono);font-size:11px;color:var(--dim)}
+  .batch{display:grid;grid-template-columns:300px 1fr;gap:10px}
+  @media (max-width:800px){.batch{grid-template-columns:1fr}}
+  .batch textarea{width:100%;height:100%;min-height:340px;resize:vertical;background:var(--card);border:1px solid #1c1c1c;border-radius:18px;padding:16px;font-family:var(--mono);font-size:12px;line-height:1.7;outline:0}
+  .batch textarea:focus{border-color:var(--line2)}
+  .people{padding:8px}
+  .person{display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:12px}
+  .person .meta{flex:1;min-width:0}
+  .person .meta div{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .person .meta span{font-family:var(--mono);font-size:10.5px;color:var(--dim)}
+  .batchBar{display:flex;justify-content:space-between;align-items:center;padding:10px 12px 4px;font-size:12px;color:var(--mute)}
+
+  .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);opacity:0;background:#f2f2f2;color:#0a0a0a;padding:9px 15px;border-radius:999px;font-size:12.5px;font-weight:500;transition:all .25s cubic-bezier(.2,.8,.2,1);pointer-events:none;z-index:50}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  footer{text-align:center;color:var(--dim);font-size:11.5px;padding:30px 0 10px}
+  footer a{color:var(--mute)}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<header>
+  <a class="brand" href="https://1655.studio" target="_blank" rel="noopener"><span class="mark">1655</span><span class="sep"></span><span class="sub">Labs / Sphera</span></a>
+  <a class="studio" href="https://1655.studio" target="_blank" rel="noopener"><span class="dot"></span>1655.studio ↗</a>
+</header>
+
+<section class="hero">
+  <span class="eyebrow">Sphera · 1655 Labs</span>
+  <h1>Avatars, from any word.</h1>
+  <p>Type anything. The same text always gives the same avatar. Shape it, finish it, animate it, then export it as a PNG, video, GIF, post card, wallpaper or X header.</p>
+</section>
+
+<main>
+  <div class="top">
+    <section class="card stage">
+      <div class="corner l" id="stageNum">#000</div>
+      <div class="corner r" id="stageSeedNum">seed 0</div>
+      <div id="bigWrap"></div>
+      <input class="seedInput" id="seed" placeholder="Type any seed…" autocomplete="off" spellcheck="false">
+      <div class="actions">
+        <button class="pill" id="randomBtn" title="Random seed (R)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>Random</button>
+        <button class="pill" id="copyImg" title="Copy PNG (C)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Copy</button>
+        <button class="pill primary" id="stageExp" title="Export (D)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><span id="stageExpLabel">Export</span></button>
+      </div>
+      <div class="paletteRow" id="paletteRow"></div>
+      <div class="hint"><kbd>R</kbd> random · <kbd>C</kbd> copy · <kbd>D</kbd> export · <kbd>M</kbd> mesh/dither · <kbd>A</kbd> motion</div>
+      <div class="twins" id="twins"></div>
+    </section>
+
+    <aside class="card controls">
+      <div class="group">
+        <div class="label">Pattern</div>
+        <div class="seg" id="patternSeg"><button data-v="mesh" class="on">Gradient</button><button data-v="dither">Dither</button></div>
+      </div>
+
+      <div class="group">
+        <div class="label">Shape <output id="shapeOut">circle</output></div>
+        <div class="seg grid4" id="shapeSeg">
+          <button data-v="circle" class="on">Circle</button><button data-v="rounded">Rounded</button><button data-v="square">Square</button><button data-v="squircle">Squircle</button>
+          <button data-v="hexagon">Hexagon</button><button data-v="blob">Blob</button><button data-v="text">Text</button><button data-v="logo">Logo</button>
+        </div>
+        <div class="sub" id="roundRow"><input type="range" id="radius" min="4" max="48" value="22"></div>
+        <div class="sub" id="textRow"><input class="txt" id="maskText" value="1655" maxlength="14" placeholder="Word or number to fill"></div>
+        <div class="sub two" id="logoRow">
+          <label class="pill file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21V9M7 14l5-5 5 5M5 3h14"/></svg><span id="logoLabel">Upload logo</span><input type="file" id="logoFile" accept="image/png,image/svg+xml,image/jpeg,image/webp"></label>
+          <select id="logoMode" title="Which part of the logo gets the gradient">
+            <option value="auto">Auto detect</option><option value="alpha">Use transparency</option><option value="dark">Fill dark parts</option><option value="light">Fill light parts</option>
+          </select>
+        </div>
+        <div class="note" id="blobNote">Every seed gets its own blob.</div>
+      </div>
+
+      <div class="group">
+        <div class="label">Finish</div>
+        <div class="fin">
+          <div class="toggleRow"><div>Film grain</div><button class="switch" id="grainSw" aria-label="Film grain"></button></div>
+          <input type="range" id="grain" min="10" max="100" value="45">
+        </div>
+        <div class="fin">
+          <div class="toggleRow"><div>Glossy 3D</div><button class="switch" id="glossSw" aria-label="Glossy 3D"></button></div>
+          <input type="range" id="gloss" min="15" max="100" value="75">
+        </div>
+        <div class="fin">
+          <div class="toggleRow"><div>Glow ring<small>Ring in the avatar's colours, spins with motion</small></div><button class="switch" id="ringSw" aria-label="Glow ring"></button></div>
+        </div>
+        <div class="fin">
+          <div class="label" style="margin-bottom:8px">Status dot</div>
+          <div class="seg" id="dotSeg"><button data-v="none" class="on">None</button><button data-v="online">Online</button><button data-v="away">Away</button><button data-v="busy">Busy</button></div>
+        </div>
+      </div>
+
+      <div class="group">
+        <div class="label">Motion</div>
+        <div class="seg" id="motionSeg"><button data-v="off">Off</button><button data-v="preview">Preview</button><button data-v="all" class="on">Everything</button></div>
+        <div id="motionBody">
+          <div class="seg" id="styleSeg" style="margin-top:8px"><button data-v="drift" class="on">Drift</button><button data-v="swirl">Swirl</button><button data-v="breathe">Breathe</button></div>
+          <div class="label" style="margin:16px 0 4px">Loop length <output id="loopOut">6s</output></div>
+          <input type="range" id="loop" min="2" max="14" value="6">
+          <div class="label" style="margin:10px 0 4px">Movement <output id="amtOut">100%</output></div>
+          <input type="range" id="amt" min="10" max="200" value="100">
+        </div>
+      </div>
+
+      <div class="group">
+        <div class="label">Display size <output id="sizeOut">240px</output></div>
+        <input type="range" id="size" min="16" max="320" value="240">
+        <div class="label" style="margin:2px 0 0;color:var(--dim);font-size:11px">Small sizes get fewer colours and bigger shapes</div>
+      </div>
+      <div class="group" id="blurGroup">
+        <div class="label">Softness <output id="blurOut">100%</output></div>
+        <input type="range" id="blur" min="0" max="250" value="100">
+      </div>
+      <div class="group">
+        <div class="toggleRow"><div>Use my colours<small>Seed still sets the layout</small></div><button class="switch" id="customSw" aria-label="Use my colours"></button></div>
+        <div class="colors off" id="colors"></div>
+        <div class="presets" id="presets"></div>
+      </div>
+      <div class="group">
+        <div class="toggleRow"><div>Wide-gamut P3<small>More vivid on P3 screens</small></div><button class="switch" id="p3Sw" aria-label="P3"></button></div>
+      </div>
+      <div class="group">
+        <div class="codeHead"><div class="label" style="margin:0">Component props</div>
+          <button class="iconbtn" id="copyCode" title="Copy code"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button>
+        </div>
+        <pre class="code" id="code"></pre>
+      </div>
+    </aside>
+  </div>
+
+  <!-- EXPORT STUDIO -->
+  <section class="card exp" id="exportCard">
+    <div class="expPreview" id="expStage">
+      <span class="t">Export preview</span>
+      <canvas id="expCanvas" width="300" height="300"></canvas>
+      <div class="expMeta" id="expMeta"></div>
+    </div>
+    <div class="expOpts">
+      <div class="blk">
+        <div class="label">Layout</div>
+        <div class="seg" id="layoutSeg"><button data-v="avatar" class="on">Avatar</button><button data-v="post">Post card</button><button data-v="wallpaper">Wallpaper</button><button data-v="header">X header</button></div>
+      </div>
+      <div class="blk two">
+        <div><div class="label">Format</div><div class="seg" id="formatSeg"><button data-v="png" class="on">PNG</button><button data-v="mp4">Video</button><button data-v="gif">GIF</button></div></div>
+        <div><div class="label">Size</div><select id="sizeSel"></select></div>
+      </div>
+      <div class="blk">
+        <div class="label">Background</div>
+        <div class="seg" id="bgSeg"><button data-v="fill" class="on" id="bgFillBtn">Full square</button><button data-v="clear">Transparent</button><button data-v="dark">Dark</button><button data-v="light">Light</button></div>
+        <div class="note" id="bgNote"></div>
+      </div>
+      <div class="blk tf" id="textFields">
+        <div class="label" style="margin:0 0 2px">Text on the card</div>
+        <input class="txt" id="tName" placeholder="Name (uses the seed if empty)">
+        <input class="txt" id="tLine" placeholder="Second line, e.g. @handle or a role">
+        <input class="txt" id="tFoot" value="1655.studio" placeholder="Footer (leave empty to hide)">
+      </div>
+      <div class="blk" id="loopsRow">
+        <div class="label">Video length</div>
+        <select id="loopsSel"><option value="1">1 loop</option><option value="2" selected>2 loops</option><option value="3">3 loops</option><option value="5">5 loops</option></select>
+      </div>
+      <div class="note" id="fmtNote"></div>
+      <button class="pill primary expBtn" id="expBtn">Export</button>
+    </div>
+  </section>
+
+  <div class="tabs">
+    <div class="seg" id="tabSeg"><button data-v="gallery" class="on">Gallery</button><button data-v="sizes">Sizes</button><button data-v="batch">Batch</button></div>
+    <button class="pill" id="shuffleBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>Shuffle</button>
+  </div>
+  <section class="panel on" id="p-gallery">
+    <div class="grid" id="grid"></div>
+    <div class="more"><button class="pill" id="moreBtn">Load 30 more</button></div>
+  </section>
+  <section class="panel" id="p-sizes"><div class="card sizes" id="sizes"></div></section>
+  <section class="panel" id="p-batch">
+    <div class="batch">
+      <textarea id="batchText" spellcheck="false">jane@example.com
+john@example.com
+alex.morgan
+priya_s
+studio-north
+user_10293
+hello world
+design team
+marketing
+42</textarea>
+      <div class="card">
+        <div class="batchBar"><span id="batchCount">0 avatars</span>
+          <button class="pill" id="sheetBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Download sheet</button>
+        </div>
+        <div class="people" id="people"></div>
+      </div>
+    </div>
+  </section>
+
+  <footer>Designed &amp; built by <a href="https://1655.studio" target="_blank" rel="noopener">1655 Studio ↗</a></footer>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+
+/* ==========================================================================
+   Avatar engine (open-source component, used unchanged under its licence):
+
+   MIT License
+
+   Copyright (c) 2026 Outpace Studios
+
+   Permission is hereby granted, free of charge, to any person obtaining a copy
+   of this software and associated documentation files (the "Software"), to deal
+   in the Software without restriction, including without limitation the rights
+   to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+   copies of the Software, and to permit persons to whom the Software is
+   furnished to do so, subject to the following conditions:
+
+   The above copyright notice and this permission notice shall be included in all
+   copies or substantial portions of the Software.
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+   SOFTWARE.
+   ========================================================================== */
+var HARMONY_TYPES=["analogous","triadic","splitComplementary","tetradic","complementary"];
+var GOLDEN_RATIO_CONJUGATE=0.618033988749895;
+var DEFAULT_BLUR_FRACTION=0.06;
+function seededRandom(seed){let s=seed;return()=>{s+=1831565813;let t=s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296;};}
+function hslToHex(h,s,l){h=(h%360+360)%360;s=Math.max(0,Math.min(100,s))/100;l=Math.max(0,Math.min(100,l))/100;const c=(1-Math.abs(2*l-1))*s;const x=c*(1-Math.abs(h/60%2-1));const m=l-c/2;let r=0,g=0,b=0;
+  if(h<60){r=c;g=x}else if(h<120){r=x;g=c}else if(h<180){g=c;b=x}else if(h<240){g=x;b=c}else if(h<300){r=x;b=c}else{r=c;b=x}
+  const toHex=n=>{const hex=Math.round((n+m)*255).toString(16);return hex.length===1?`0${hex}`:hex};return `#${toHex(r)}${toHex(g)}${toHex(b)}`.toUpperCase();}
+function harmonyHues(baseHue,harmony){switch(harmony){case"analogous":return[baseHue,baseHue+30,baseHue+60,baseHue-30];case"triadic":return[baseHue,baseHue+120,baseHue+240];case"splitComplementary":return[baseHue,baseHue+150,baseHue+210];case"tetradic":return[baseHue,baseHue+90,baseHue+180,baseHue+270];case"complementary":return[baseHue,baseHue+180,baseHue+20,baseHue+200];}}
+function seedFromString(input){let h=2166136261>>>0;for(let i=0;i<input.length;i++){h^=input.charCodeAt(i);h=Math.imul(h,16777619)>>>0;}h^=h>>>16;h=Math.imul(h,2146121005)>>>0;h^=h>>>15;h=Math.imul(h,2221713035)>>>0;h^=h>>>16;return h>>>0;}
+function toSeed(seed){if(typeof seed==="number")return seed;return seedFromString(seed);}
+function normalizeHex(color){const m=/^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(color.trim());if(!m)return null;let h=m[1];if(h.length===3)h=h[0]+h[0]+h[1]+h[1]+h[2]+h[2];return `#${h.toUpperCase()}`;}
+function normalizeColors(colors){if(!colors?.length)return null;const out=[];for(const c of colors){const h=normalizeHex(c);if(h)out.push(h);}return out.length?out:null;}
+function generatePalette(seed,options={}){const s=toSeed(seed);const custom=normalizeColors(options.colors);if(custom){const offset=s%custom.length;const colors2=custom.map((_,i)=>custom[(i+offset)%custom.length]);return{seed:s,colors:colors2,harmony:"custom"};}
+  const random=seededRandom(s);const baseHue=s*GOLDEN_RATIO_CONJUGATE%1*360;const harmonyIndex=Math.floor(random()*HARMONY_TYPES.length);const harmony=HARMONY_TYPES[harmonyIndex];const hues=harmonyHues(baseHue,harmony);
+  const colors=hues.map(hue=>{const saturation=75+random()*25;const lightness=50+random()*20;return hslToHex(hue,saturation,lightness);});return{seed:s,colors,harmony};}
+function hexToRgb01(hex){const n=Number.parseInt(hex.slice(1),16);return[(n>>16&255)/255,(n>>8&255)/255,(n&255)/255];}
+function fill(hex,alpha,p3){if(p3){const[r,g,b]=hexToRgb01(hex);const a2=alpha>=1?"":` / ${alpha}`;return `color(display-p3 ${r.toFixed(4)} ${g.toFixed(4)} ${b.toFixed(4)}${a2})`;}const a=Math.round(alpha*255).toString(16).padStart(2,"0").toUpperCase();return `${hex}${a}`;}
+var SPOT_ALPHAS=[1,221/255,136/255,0];var DETAIL_MIN_SIZE=16;var DETAIL_FULL_SIZE=160;var MIN_COLORS=2;var MIN_SPOTS=4;var CENTER_PULL=0.15;var RADIUS_BOOST=0.2;var MIN_CELL_PX=3;var MIN_DITHER_CELLS=8;var MAX_DITHER_CELLS=64;
+function detailFor(displaySize){if(!(displaySize>0))return 1;const t=Math.log2(displaySize/DETAIL_MIN_SIZE)/Math.log2(DETAIL_FULL_SIZE/DETAIL_MIN_SIZE);return Math.max(0,Math.min(1,t));}
+function paletteForDetail(colors,detail){if(colors.length<=MIN_COLORS)return colors;const n=Math.round(MIN_COLORS+detail*(colors.length-MIN_COLORS));return colors.slice(0,Math.max(MIN_COLORS,Math.min(colors.length,n)));}
+function ditherCells(displaySize){const byPixels=Math.floor(displaySize/MIN_CELL_PX);return Math.max(MIN_DITHER_CELLS,Math.min(MAX_DITHER_CELLS,byPixels));}
+function drawMeshGradient(ctx,seed,size,options={}){const s=toSeed(seed);const{colors}=generatePalette(s,options);const p3=options.p3??false;const detail=detailFor(options.displaySize??size);const palette=paletteForDetail(colors,detail);const random=seededRandom(s*12345);
+  ctx.fillStyle=fill(palette[0],1,p3);ctx.fillRect(0,0,size,size);const numSpots=8+Math.floor(random()*5);const spots=[];
+  for(let i=0;i<numSpots;i++){const angle=random()*Math.PI*2;const distance=random()*size*0.4;const centerX=size/2+Math.cos(angle)*distance;const centerY=size/2+Math.sin(angle)*distance;
+    spots.push({x:centerX+(random()-0.5)*size*0.3,y:centerY+(random()-0.5)*size*0.3,radius:size*(0.3+random()*0.4),color:palette[i%palette.length]});}
+  spots.sort((a,b)=>b.radius-a.radius);const keep=Math.max(MIN_SPOTS,Math.round(MIN_SPOTS+detail*(numSpots-MIN_SPOTS)));const spread=1-(1-detail)*CENTER_PULL;const grow=1+(1-detail)*RADIUS_BOOST;const mid=size/2;
+  ctx.globalCompositeOperation="source-over";
+  for(const raw of spots.slice(0,keep)){const spot={x:mid+(raw.x-mid)*spread,y:mid+(raw.y-mid)*spread,radius:raw.radius*grow,color:raw.color};const g=ctx.createRadialGradient(spot.x,spot.y,0,spot.x,spot.y,spot.radius);
+    g.addColorStop(0,fill(spot.color,SPOT_ALPHAS[0],p3));g.addColorStop(0.3,fill(spot.color,SPOT_ALPHAS[1],p3));g.addColorStop(0.6,fill(spot.color,SPOT_ALPHAS[2],p3));g.addColorStop(1,fill(spot.color,SPOT_ALPHAS[3],p3));ctx.fillStyle=g;ctx.fillRect(0,0,size,size);}
+  const hx=size*0.3+random()*size*0.2;const hy=size*0.3+random()*size*0.2;const hg=ctx.createRadialGradient(hx,hy,0,hx,hy,size*0.3);hg.addColorStop(0,"rgba(255,255,255,0.15)");hg.addColorStop(1,"rgba(255,255,255,0)");ctx.fillStyle=hg;ctx.fillRect(0,0,size,size);}
+var DITHER_ANGLE=Math.PI/4;
+function makeBayer(n){let m=[[0]];for(let k=0;k<n;k++){const s=m.length;const next=Array.from({length:s*2},()=>[]);for(let y=0;y<s*2;y++){for(let x=0;x<s*2;x++){const base=m[y%s][x%s]*4;const add=x<s?y<s?0:3:y<s?2:1;next[y][x]=base+add;}}m=next;}const max=m.length*m.length;return m.map(row=>row.map(v=>(v+0.5)/max));}
+var BAYER=makeBayer(3);
+function drawDither(ctx,seed,size,options={}){const s=toSeed(seed);const{colors}=generatePalette(s,options);const p3=options.p3??false;const display=options.displaySize??size;const detail=detailFor(display);const palette=paletteForDetail(colors,detail);const n=ditherCells(display);
+  const dx=Math.cos(DITHER_ANGLE);const dy=Math.sin(DITHER_ANGLE);const min=Math.min(0,dx)+Math.min(0,dy);const span=Math.abs(dx)+Math.abs(dy)||1;
+  for(let gy=0;gy<n;gy++){const y0=Math.round(gy*size/n);const y1=Math.round((gy+1)*size/n);for(let gx=0;gx<n;gx++){const x0=Math.round(gx*size/n);const x1=Math.round((gx+1)*size/n);const px=(gx+0.5)/n;const py=(gy+0.5)/n;
+    const v=(px*dx+py*dy-min)/span;const scaled=v*(palette.length-1);const idx=Math.floor(scaled);const frac=scaled-idx;const t=BAYER[gy%8][gx%8];const ci=frac>t?Math.min(idx+1,palette.length-1):idx;ctx.fillStyle=fill(palette[ci],1,p3);ctx.fillRect(x0,y0,x1-x0,y1-y0);}}}
+function get2d(canvas,p3){return canvas.getContext("2d",{colorSpace:p3?"display-p3":"srgb"});}
+function blurFor(size,blur){if(blur===0)return 0;return blur??Math.round(size*DEFAULT_BLUR_FRACTION);}
+function createCanvas(w,h){if(typeof OffscreenCanvas!=="undefined")return new OffscreenCanvas(w,h);const c=document.createElement("canvas");c.width=w;c.height=h;return c;}
+var canvasFilterSupport=null;
+function supportsCanvasFilter(){if(canvasFilterSupport!==null)return canvasFilterSupport;const probe=createCanvas(1,1).getContext("2d");if(!probe){canvasFilterSupport=false;return false;}probe.filter="blur(1px)";canvasFilterSupport=probe.filter==="blur(1px)";return canvasFilterSupport;}
+function renderGradient(canvas,seed,options={}){const size=canvas.width;const blur=blurFor(size,options.blur);const ctx=get2d(canvas,options.p3);if(!ctx)return;
+  if(options.pattern==="dither"){ctx.clearRect(0,0,size,size);drawDither(ctx,seed,size,options);return;}
+  if(blur<=0){ctx.clearRect(0,0,size,size);drawMeshGradient(ctx,seed,size,options);return;}
+  const scratch=createCanvas(size,size);const sctx=get2d(scratch,options.p3);if(!sctx)return;drawMeshGradient(sctx,seed,size,options);const scaleUp=1+blur/size*4;const dw=size*scaleUp;const offset=(dw-size)/2;ctx.clearRect(0,0,size,size);
+  if(supportsCanvasFilter()){ctx.filter=`blur(${blur}px)`;ctx.drawImage(scratch,-offset,-offset,dw,dw);ctx.filter="none";return;}
+  const factor=Math.max(2,Math.min(16,blur/2));const sw=Math.max(1,Math.round(size/factor));const small=createCanvas(sw,sw);const smallCtx=get2d(small,options.p3);if(!smallCtx){ctx.drawImage(scratch,-offset,-offset,dw,dw);return;}
+  smallCtx.imageSmoothingEnabled=true;smallCtx.imageSmoothingQuality="high";smallCtx.drawImage(scratch,0,0,sw,sw);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";ctx.drawImage(small,-offset,-offset,dw,dw);}
+/* ======================= end of package engine ======================= */
+/* ====================== 1655 motion layer ======================
+   Same seed → same palette, same spots as the package. Each spot gets
+   its own seeded path; every path is periodic, so loops are seamless. */
+const TAU = Math.PI * 2;
+function motionFor(s, n){
+  const r = seededRandom(((s ^ 0x9E3779B9) >>> 0) + 7);
+  return Array.from({length:n}, () => ({
+    a:r()*TAU, b:r()*TAU, c:r()*TAU,
+    k:1+Math.floor(r()*2), k2:1+Math.floor(r()*2),
+    dir:r()<.5?-1:1, orb:.55+r()*.8,
+  }));
+}
+function drawMeshAt(ctx, seed, size, options, phase, amt, style){
+  const s = toSeed(seed);
+  const { colors } = generatePalette(s, options);
+  const p3 = options.p3 ?? false;
+  const detail = detailFor(options.displaySize ?? size);
+  const palette = paletteForDetail(colors, detail);
+  const random = seededRandom(s * 12345);
+  ctx.globalCompositeOperation = "source-over";
+  ctx.fillStyle = fill(palette[0], 1, p3);
+  ctx.fillRect(0, 0, size, size);
+  const numSpots = 8 + Math.floor(random() * 5);
+  const spots = [];
+  for (let i = 0; i < numSpots; i++){
+    const angle = random() * Math.PI * 2, distance = random() * size * 0.4;
+    const cx = size/2 + Math.cos(angle)*distance, cy = size/2 + Math.sin(angle)*distance;
+    spots.push({ x: cx + (random()-0.5)*size*0.3, y: cy + (random()-0.5)*size*0.3, radius: size*(0.3+random()*0.4), color: palette[i % palette.length], i });
+  }
+  spots.sort((a,b) => b.radius - a.radius);
+  const keep = Math.max(MIN_SPOTS, Math.round(MIN_SPOTS + detail*(numSpots - MIN_SPOTS)));
+  const spread = 1 - (1-detail)*CENTER_PULL, grow = 1 + (1-detail)*RADIUS_BOOST, mid = size/2;
+  const mv = motionFor(s, numSpots);
+  const P = phase * TAU;
+  for (const raw of spots.slice(0, keep)){
+    const m = mv[raw.i];
+    let x = mid + (raw.x-mid)*spread, y = mid + (raw.y-mid)*spread, r = raw.radius*grow;
+    let dx = 0, dy = 0, dr = 0;
+    if (style === "swirl"){
+      const ang = m.dir * m.k * P, ca = Math.cos(ang), sa = Math.sin(ang);
+      const ox = x-mid, oy = y-mid;
+      dx = (ox*ca - oy*sa) - ox; dy = (ox*sa + oy*ca) - oy;
+      dx *= .9; dy *= .9;
+      dr = .06 * Math.sin(P*m.k2 + m.c);
+    } else if (style === "breathe"){
+      dx = Math.cos(P*m.k + m.a) * size*.035 * m.orb;
+      dy = Math.sin(P*m.k2 + m.b) * size*.035 * m.orb;
+      dr = .3 * Math.sin(P*m.k + m.c);
+    } else {
+      dx = Math.cos(P*m.k*m.dir + m.a) * size*.15 * m.orb;
+      dy = Math.sin(P*m.k2 + m.b) * size*.12 * m.orb;
+      dr = .1 * Math.sin(P*m.k + m.c);
+    }
+    x += dx*amt; y += dy*amt; r = Math.max(1, r*(1 + dr*amt));
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, fill(raw.color, SPOT_ALPHAS[0], p3));
+    g.addColorStop(0.3, fill(raw.color, SPOT_ALPHAS[1], p3));
+    g.addColorStop(0.6, fill(raw.color, SPOT_ALPHAS[2], p3));
+    g.addColorStop(1, fill(raw.color, SPOT_ALPHAS[3], p3));
+    ctx.fillStyle = g; ctx.fillRect(0, 0, size, size);
+  }
+  const hx = size*0.3 + random()*size*0.2 + Math.cos(P + 1.3)*size*.06*amt;
+  const hy = size*0.3 + random()*size*0.2 + Math.sin(P + 0.4)*size*.06*amt;
+  const hg = ctx.createRadialGradient(hx, hy, 0, hx, hy, size*0.3);
+  hg.addColorStop(0, "rgba(255,255,255,0.15)"); hg.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = hg; ctx.fillRect(0, 0, size, size);
+}
+function drawDitherAt(ctx, seed, size, options, phase, amt, style){
+  const s = toSeed(seed);
+  const { colors } = generatePalette(s, options);
+  const p3 = options.p3 ?? false;
+  const display = options.displaySize ?? size;
+  const palette = paletteForDetail(colors, detailFor(display));
+  const n = ditherCells(display);
+  const P = phase * TAU;
+  let ang = DITHER_ANGLE;
+  if (style === "swirl") ang += P * Math.max(1, Math.round(amt));
+  else if (style === "drift") ang += .3 * amt * Math.sin(P);
+  const dx = Math.cos(ang), dy = Math.sin(ang);
+  const min = Math.min(0,dx) + Math.min(0,dy), span = Math.abs(dx) + Math.abs(dy) || 1;
+  const L = palette.length - 1;
+  for (let gy = 0; gy < n; gy++){
+    const y0 = Math.round(gy*size/n), y1 = Math.round((gy+1)*size/n);
+    for (let gx = 0; gx < n; gx++){
+      const x0 = Math.round(gx*size/n), x1 = Math.round((gx+1)*size/n);
+      const px = (gx+.5)/n, py = (gy+.5)/n;
+      let v = (px*dx + py*dy - min) / span;
+      if (style === "breathe") v = .5 + (v-.5) * (1 + .45*amt*Math.sin(P)) + .06*amt*Math.sin(TAU*(px+py) - P);
+      else if (style === "drift") v += .16*amt*Math.sin(TAU*(px*1.3 - py*.6) - P*2);
+      else v += .06*amt*Math.sin(TAU*(px - py) - P);
+      v = Math.max(0, Math.min(1, v));
+      const scaled = v*L, idx = Math.floor(scaled), frac = scaled - idx;
+      const ci = frac > BAYER[gy%8][gx%8] ? Math.min(idx+1, L) : idx;
+      ctx.fillStyle = fill(palette[ci], 1, p3);
+      ctx.fillRect(x0, y0, x1-x0, y1-y0);
+    }
+  }
+}
+
+
+/* ============================ Sphera · 1655 Labs ============================ */
+const $ = s => document.querySelector(s);
+const el = (t, c) => { const e = document.createElement(t); if (c) e.className = c; return e; };
+const RENDER_SIZE = 256, BLUR_FRACTION = 0.06;
+const FONT = '"Neue Haas Grotesk Display Pro","Helvetica Neue",Helvetica,Inter,Arial,sans-serif';
+const MONO = 'ui-monospace,"SF Mono",Menlo,Consolas,monospace';
+const RING_Q = .1, RING_GAP = .028, RING_W = .034;
+const STATUS = { online:"#3DDC84", away:"#F5B83D", busy:"#FF5A5A" };
+const reduceMotion = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+
+const state = {
+  seed: randomSeed(), pattern: "mesh",
+  shape: "circle", rounded: 22, maskText: "1655", logo: null, logoImg: null, logoMode: "auto", logoVer: 0,
+  size: 240, blurMul: 1, custom: false, colors: ["#4F46E5","#06B6D4","#EC4899"], p3: false,
+  motion: reduceMotion ? "off" : "all", style: "drift", loop: 6, amt: 1,
+  grain: false, grainAmt: .45, gloss: false, glossAmt: .75, ring: false, dot: "none",
+  layout: "avatar", format: "png", bg: "fill", tName: "", tLine: "", tFoot: "1655.studio", loops: 2,
+  tab: "gallery",
+};
+
+const PRESETS = [
+  ["Indigo", ["#4F46E5","#06B6D4","#EC4899"]],
+  ["Sunset", ["#FF5F6D","#FFC371","#FF8A00","#C850C0"]],
+  ["Ocean",  ["#00C6FF","#0072FF","#22D3EE","#1E3A8A"]],
+  ["Forest", ["#16A34A","#A3E635","#065F46","#FACC15"]],
+  ["Candy",  ["#F472B6","#A78BFA","#FDE68A","#60A5FA"]],
+  ["Mono",   ["#111111","#555555","#BBBBBB","#F5F5F5"]],
+];
+
+function randomSeed(){ const a="abcdefghijklmnopqrstuvwxyz0123456789"; let s=""; for(let i=0;i<10;i++) s+=a[Math.floor(Math.random()*a.length)]; return s; }
+function opts(displaySize){ return { colors: state.custom ? state.colors : undefined, p3: state.p3, displaySize }; }
+function paletteOf(seed){ return generatePalette(seed, { colors: state.custom ? state.colors : undefined }).colors; }
+function slug(s){ return String(s).replace(/[^a-z0-9._-]+/gi,"-").replace(/^-+|-+$/g,"").slice(0,40) || "avatar"; }
+
+/* ============================== SHAPES ============================== */
+function roundRectPath(ctx,x,y,w,h,r){
+  r = Math.min(r, w/2, h/2);
+  ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+}
+function roundedPoly(ctx, pts, r){
+  const n = pts.length, mid = (a,b) => [(a[0]+b[0])/2,(a[1]+b[1])/2];
+  const m0 = mid(pts[n-1], pts[0]); ctx.moveTo(m0[0], m0[1]);
+  for (let i=0;i<n;i++){ const p=pts[i], q=pts[(i+1)%n]; const m=mid(p,q); ctx.arcTo(p[0],p[1],m[0],m[1],r); }
+  ctx.closePath();
+}
+function blobPoints(seed, cx, cy, R){
+  const r = seededRandom((toSeed(seed) ^ 0xB10B5EED) >>> 0), n = 7, pts = [];
+  for (let i=0;i<n;i++){ const a = i/n*Math.PI*2 + (r()-.5)*.5 - Math.PI/2; const rad = R*(.74 + r()*.26); pts.push([cx+Math.cos(a)*rad, cy+Math.sin(a)*rad]); }
+  return pts;
+}
+function blobPath(ctx, pts){
+  const n = pts.length;
+  ctx.moveTo(pts[0][0], pts[0][1]);
+  for (let i=0;i<n;i++){
+    const p0=pts[(i-1+n)%n], p1=pts[i], p2=pts[(i+1)%n], p3=pts[(i+2)%n];
+    ctx.bezierCurveTo(p1[0]+(p2[0]-p0[0])/6, p1[1]+(p2[1]-p0[1])/6, p2[0]-(p3[0]-p1[0])/6, p2[1]-(p3[1]-p1[1])/6, p2[0], p2[1]);
+  }
+  ctx.closePath();
+}
+const textCache = new Map();
+function textLayout(text){
+  if (textCache.has(text)) return textCache.get(text);
+  const c = el("canvas").getContext("2d"); c.font = `800 1000px ${FONT}`;
+  const cands = [[text]];
+  const t = text.trim();
+  if (t.length >= 2){
+    const sp = [...t.matchAll(/ /g)].map(m=>m.index);
+    let cut = Math.ceil(t.length/2);
+    if (sp.length) cut = sp.reduce((a,b)=>Math.abs(b-t.length/2)<Math.abs(a-t.length/2)?b:a);
+    cands.push([t.slice(0,cut).trim(), t.slice(cut).trim()].filter(Boolean));
+  }
+  let best = null;
+  for (const lines of cands){
+    const ms = lines.map(l => { const m = c.measureText(l); return { w: m.width, a: m.actualBoundingBoxAscent, d: m.actualBoundingBoxDescent, l: m.actualBoundingBoxLeft, r: m.actualBoundingBoxRight }; });
+    const gap = 90;
+    const H = ms.reduce((s,m)=>s+m.a+m.d,0) + gap*(lines.length-1);
+    const W = Math.max(...ms.map(m=>m.l+m.r));
+    const k = Math.min(.92/W, .92/H);
+    if (!best || k > best.k) best = { lines, ms, gap, H, k };
+  }
+  textCache.set(text, best); return best;
+}
+function drawTextMask(ctx, text, x, y, s){
+  const L = textLayout(text || "1655"), f = L.k*s;
+  ctx.font = `800 ${1000*f}px ${FONT}`; ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+  let yy = y + s/2 - L.H*f/2;
+  L.lines.forEach((line, i) => {
+    const m = L.ms[i];
+    yy += m.a*f;
+    ctx.fillText(line, x + s/2 - (m.r - m.l)*f/2, yy);
+    yy += m.d*f + L.gap*f;
+  });
+}
+/* paint the shape in white at (x,y,s) */
+function drawShape(ctx, shape, seed, x, y, s){
+  ctx.fillStyle = "#fff";
+  if (shape === "text" || (shape === "logo" && !state.logo)){ drawTextMask(ctx, shape==="text" ? state.maskText : "1655", x, y, s); return; }
+  if (shape === "logo"){ ctx.drawImage(state.logo, x, y, s, s); return; }
+  const cx = x+s/2, cy = y+s/2, R = s/2;
+  ctx.beginPath();
+  switch (shape){
+    case "square": ctx.rect(x,y,s,s); break;
+    case "rounded": roundRectPath(ctx,x,y,s,s,s*state.rounded/100); break;
+    case "squircle": { const n=5; for (let i=0;i<=160;i++){ const t=i/160*Math.PI*2, ct=Math.cos(t), st=Math.sin(t);
+        const px=cx+R*Math.sign(ct)*Math.pow(Math.abs(ct),2/n), py=cy+R*Math.sign(st)*Math.pow(Math.abs(st),2/n); i?ctx.lineTo(px,py):ctx.moveTo(px,py);} ctx.closePath(); break; }
+    case "hexagon": { const pts=[]; for (let i=0;i<6;i++){ const a=-Math.PI/2+i*Math.PI/3; pts.push([cx+R*Math.cos(a), cy+R*Math.sin(a)]); } roundedPoly(ctx, pts, s*.07); break; }
+    case "blob": blobPath(ctx, blobPoints(seed, cx, cy, R*.97)); break;
+    default: ctx.arc(cx,cy,R,0,Math.PI*2);
+  }
+  ctx.fill();
+}
+function dotAnchor(){
+  switch (state.shape){
+    case "circle": return .854; case "rounded": return Math.min(.9, 1-.293*state.rounded/100*2*.5);
+    case "hexagon": return .8; case "blob": return .83; default: return .9;
+  }
+}
+
+/* --------- mask caches (canvas + data URL) --------- */
+const maskCache = new Map(), urlCache = new Map();
+function maskKey(kind, shape, seed, res){
+  const sk = shape === "blob" ? toSeed(seed) : "";
+  const ex = shape === "rounded" ? state.rounded : shape === "text" ? state.maskText : shape === "logo" ? state.logoVer : "";
+  return [kind, shape, sk, res, ex].join("|");
+}
+function remember(map, key, val){ if (map.size > 400) map.clear(); map.set(key, val); return val; }
+function getMask(shape, seed, res, inset = 0){
+  const key = maskKey("m"+inset, shape, seed, res);
+  if (maskCache.has(key)) return maskCache.get(key);
+  const c = el("canvas"); c.width = c.height = res;
+  drawShape(c.getContext("2d"), shape, seed, res*inset, res*inset, res*(1-2*inset));
+  return res <= 1100 ? remember(maskCache, key, c) : c;
+}
+function dilate(src, r){
+  const c = el("canvas"); c.width = src.width; c.height = src.height;
+  const x = c.getContext("2d"); x.drawImage(src, 0, 0);
+  for (const f of [.34,.67,1]) for (let i=0;i<24;i++){ const a=i/24*Math.PI*2; x.drawImage(src, Math.cos(a)*r*f, Math.sin(a)*r*f); }
+  return c;
+}
+function getRing(shape, seed, res){
+  const key = maskKey("ring", shape, seed, res);
+  if (maskCache.has(key)) return maskCache.get(key);
+  const base = getMask(shape, seed, res, RING_Q);
+  const inner = dilate(base, RING_GAP*res), outer = dilate(base, (RING_GAP+RING_W)*res);
+  const x = outer.getContext("2d"); x.globalCompositeOperation = "destination-out"; x.drawImage(inner, 0, 0);
+  return res <= 1100 ? remember(maskCache, key, outer) : outer;
+}
+function maskURL(kind, shape, seed, res){
+  const key = maskKey("u"+kind, shape, seed, res);
+  if (urlCache.has(key)) return urlCache.get(key);
+  const c = kind === "ring" ? getRing(shape, seed, res) : getMask(shape, seed, res, 0);
+  return remember(urlCache, key, `url(${c.toDataURL()})`);
+}
+function setMask(node, url){ node.style.webkitMaskImage = url; node.style.maskImage = url; }
+function bucket(px){ return px <= 128 ? 128 : px <= 256 ? 256 : 512; }
+
+/* ============================== FINISHES ============================== */
+const NOISE = (() => { const c=el("canvas"); c.width=c.height=160; const x=c.getContext("2d"); const d=x.createImageData(160,160);
+  for (let i=0;i<d.data.length;i+=4){ const v=Math.random()*255|0; d.data[i]=d.data[i+1]=d.data[i+2]=v; d.data[i+3]=255; } x.putImageData(d,0,0); return c; })();
+document.documentElement.style.setProperty("--noise", `url(${NOISE.toDataURL()})`);
+function drawGrain(ctx, x, y, w, h, phase, ref){
+  const sc = Math.max(.35, ref/460), j = phase == null ? 0 : Math.floor(phase*state.loop*10);
+  const p = ctx.createPattern(NOISE, "repeat");
+  if (p.setTransform) p.setTransform(new DOMMatrix([sc,0,0,sc,x-((j*53)%160)*sc,y-((j*97)%160)*sc]));
+  ctx.save(); ctx.globalCompositeOperation = "overlay"; ctx.globalAlpha = state.grainAmt * .7; ctx.fillStyle = p; ctx.fillRect(x,y,w,h); ctx.restore();
+}
+const GLOSS = [
+  { x:.34, y:.25, r:.5,  s:[[0,255,255,255,.62],[.4,255,255,255,.15],[1,255,255,255,0]] },
+  { x:.62, y:.97, r:.46, s:[[0,255,255,255,.26],[1,255,255,255,0]] },
+  { x:.5,  y:.4,  r:.8,  s:[[.46,0,0,0,0],[1,0,0,0,.52]] },
+];
+function glossCSS(px){
+  return GLOSS.map(g => `radial-gradient(circle ${(g.r*px).toFixed(1)}px at ${g.x*100}% ${g.y*100}%, ${g.s.map(([p,r,gg,b,a]) => `rgba(${r},${gg},${b},${a}) ${p*100}%`).join(", ")})`).join(", ");
+}
+function drawGloss(ctx, x, y, s){
+  ctx.save(); ctx.globalAlpha = state.glossAmt;
+  for (const g of [...GLOSS].reverse()){
+    const cx = x+g.x*s, cy = y+g.y*s, gr = ctx.createRadialGradient(cx,cy,0,cx,cy,g.r*s);
+    g.s.forEach(([p,r,gg,b,a]) => gr.addColorStop(p, `rgba(${r},${gg},${b},${a})`));
+    ctx.fillStyle = gr; ctx.fillRect(x,y,s,s);
+  }
+  ctx.restore();
+}
+function conicCSS(pal, ph){ return `conic-gradient(from ${((ph||0)*360).toFixed(1)}deg, ${pal.join(", ")}, ${pal[0]})`; }
+
+/* ======================= LIVE PREVIEW ELEMENTS ======================= */
+const entries = new Set();
+const io = new IntersectionObserver(list => list.forEach(e => { if (e.target.__entry) e.target.__entry.vis = e.isIntersecting; }), { rootMargin: "120px" });
+let t0 = performance.now();
+function curPhase(){ return (((performance.now() - t0) / 1000) / state.loop) % 1; }
+function animFor(kind){ return state.motion === "all" || (state.motion === "preview" && kind === "stage"); }
+function drawEntry(en, ph){
+  if (en.pattern === "dither") drawDitherAt(en.ctx, en.seed, en.res, en.o, ph, state.amt, state.style);
+  else drawMeshAt(en.ctx, en.seed, en.res, en.o, ph, state.amt, state.style);
+  if (en.ring) en.ring.style.background = conicCSS(en.pal, ph);
+}
+
+function makeAvatar(seed, size, extra = {}){
+  const pattern = extra.pattern || state.pattern;
+  const dpr = window.devicePixelRatio || 1;
+  const q = state.ring ? RING_Q : 0, inner = size*(1-2*q);
+  const pal = paletteOf(seed);
+  const outer = el("span", "av"); outer.style.width = outer.style.height = size + "px";
+  let ringEl = null;
+  if (state.ring){
+    const glow = el("span", "ringglow"); ringEl = el("span", "ring");
+    setMask(ringEl, maskURL("ring", state.shape, seed, bucket(size*dpr)));
+    ringEl.style.background = conicCSS(pal, 0);
+    glow.style.filter = `drop-shadow(0 0 ${Math.max(1.5, size*.03).toFixed(1)}px ${pal[0]}) drop-shadow(0 0 ${Math.max(1, size*.012).toFixed(1)}px ${pal[1] || pal[0]})`;
+    glow.appendChild(ringEl); outer.appendChild(glow);
+  }
+  const wrap = el("span", "avatar" + (pattern === "dither" ? " dither" : ""));
+  wrap.style.inset = (size*q) + "px";
+  setMask(wrap, maskURL("shape", state.shape, seed, bucket(inner*dpr)));
+  const live = animFor(extra.kind);
+  const res = live ? Math.max(96, Math.min(512, Math.round(inner*dpr))) : Math.max(RENDER_SIZE, Math.min(1024, Math.round(inner*dpr)));
+  const c = el("canvas"); c.width = c.height = res;
+  const ctx = c.getContext("2d", { colorSpace: state.p3 ? "display-p3" : "srgb" });
+  const o = opts(inner);
+  const blurPx = pattern === "dither" || state.blurMul === 0 ? 0 : Math.max(1, Math.round(inner * BLUR_FRACTION * state.blurMul));
+  if (blurPx > 0) c.style.filter = `blur(${blurPx}px)`;
+  wrap.appendChild(c);
+  if (state.grain){ const g = el("span","grain"); g.dataset.k = (.5 + .5*Math.min(1, inner/200)).toFixed(3); g.style.opacity = state.grainAmt * g.dataset.k; wrap.appendChild(g); }
+  if (state.gloss){ const g = el("span","gloss"); g.style.background = glossCSS(inner); g.style.opacity = state.glossAmt; wrap.appendChild(g); }
+  outer.appendChild(wrap);
+  if (state.dot !== "none"){
+    const d = Math.max(3, inner*.11), b = Math.max(1.5, inner*.035), a = dotAnchor();
+    const dot = el("span", "sdot " + state.dot);
+    const cx = size*q + inner*a, cy = cx;
+    Object.assign(dot.style, { left:(cx-d)+"px", top:(cy-d)+"px", width:(2*d)+"px", height:(2*d)+"px", background: STATUS[state.dot] });
+    dot.style.setProperty("--b", b + "px");
+    outer.appendChild(dot);
+  }
+  if (live){
+    const en = { c, ctx, seed, res, o, pattern, vis: true, ring: ringEl, pal };
+    c.__entry = en; entries.add(en); io.observe(c); drawEntry(en, curPhase());
+  } else if (pattern === "dither") drawDither(ctx, seed, res, o);
+  else drawMeshGradient(ctx, seed, res, o);
+  return outer;
+}
+
+/* ======================= CANVAS RENDERER (exports) ======================= */
+const scratch = {};
+function scr(name, w, h){ let c = scratch[name]; if (!c || c.width !== w || c.height !== h){ c = el("canvas"); c.width = w; c.height = h; scratch[name] = c; } return c; }
+function exportBlur(size){ return state.blurMul === 0 ? 0 : Math.round(size * DEFAULT_BLUR_FRACTION * state.blurMul); }
+const sc2 = {};
+/* fill dst (square) with the gradient; phase === null → the package's exact still render */
+function paintFrame(dst, seed, phase){
+  const size = dst.width;
+  const o = { colors: state.custom ? state.colors : undefined, p3: state.p3, displaySize: state.size };
+  if (phase === null){ renderGradient(dst, seed, { ...o, pattern: state.pattern, blur: exportBlur(size) }); return; }
+  const ctx = get2d(dst, state.p3);
+  if (state.pattern === "dither"){ ctx.clearRect(0,0,size,size); drawDitherAt(ctx, seed, size, o, phase, state.amt, state.style); return; }
+  const blur = exportBlur(size);
+  if (blur <= 0){ ctx.clearRect(0,0,size,size); drawMeshAt(ctx, seed, size, o, phase, state.amt, state.style); return; }
+  const sc = sc2[size] || (sc2[size] = createCanvas(size, size));
+  drawMeshAt(get2d(sc, state.p3), seed, size, o, phase, state.amt, state.style);
+  const dw = size*(1 + blur/size*4), off = (dw-size)/2;
+  ctx.clearRect(0,0,size,size); ctx.filter = `blur(${blur}px)`; ctx.drawImage(sc, -off, -off, dw, dw); ctx.filter = "none";
+}
+/* shaped avatar with every finish, drawn at (x,y) size S */
+function composeAvatar(ctx, seed, x, y, S, phase){
+  S = Math.max(8, Math.round(S));
+  const q = state.ring ? RING_Q : 0, inner = Math.round(S*(1-2*q)), off = Math.round(S*q);
+  const L = scr("layer", S, S), l = L.getContext("2d"); l.clearRect(0,0,S,S);
+  const C = scr("content", inner, inner); paintFrame(C, seed, phase);
+  const cx = C.getContext("2d");
+  if (state.grain) drawGrain(cx, 0, 0, inner, inner, phase, inner);
+  if (state.gloss) drawGloss(cx, 0, 0, inner);
+  cx.save(); cx.globalCompositeOperation = "destination-in"; cx.drawImage(getMask(state.shape, seed, inner, 0), 0, 0); cx.restore();
+  l.drawImage(C, off, off);
+  if (state.ring){
+    const pal = paletteOf(seed), ring = getRing(state.shape, seed, S);
+    const R = scr("ringc", S, S), r = R.getContext("2d"); r.clearRect(0,0,S,S);
+    const g = r.createConicGradient ? r.createConicGradient((phase||0)*Math.PI*2 - Math.PI/2, S/2, S/2) : r.createLinearGradient(0,0,S,S);
+    pal.forEach((c,i) => g.addColorStop(i/pal.length, c)); g.addColorStop(1, pal[0]);
+    r.fillStyle = g; r.fillRect(0,0,S,S);
+    r.globalCompositeOperation = "destination-in"; r.drawImage(ring, 0, 0); r.globalCompositeOperation = "source-over";
+    l.save(); l.shadowColor = pal[0]; l.shadowBlur = S*.05; l.drawImage(R,0,0); l.shadowColor = pal[1]||pal[0]; l.shadowBlur = S*.018; l.drawImage(R,0,0); l.restore();
+  }
+  if (state.dot !== "none"){
+    const d = Math.max(2, inner*.11), b = Math.max(1, inner*.035), c0 = off + inner*dotAnchor();
+    l.save(); l.globalCompositeOperation = "destination-out"; l.beginPath(); l.arc(c0, c0, d+b, 0, Math.PI*2); l.fill(); l.restore();
+    l.fillStyle = STATUS[state.dot]; l.beginPath(); l.arc(c0, c0, d, 0, Math.PI*2); l.fill();
+  }
+  ctx.drawImage(L, x, y);
+}
+function fullBleed(ctx, W, H, seed, phase){
+  const S = 384, C = scr("bleed", S, S); paintFrame(C, seed, phase);
+  const side = Math.max(W, H);
+  ctx.save(); ctx.imageSmoothingEnabled = state.pattern !== "dither"; ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(C, (W-side)/2, (H-side)/2, side, side); ctx.restore();
+  if (state.grain) drawGrain(ctx, 0, 0, W, H, phase, Math.min(W, H));
+}
+function fitText(ctx, text, x, y, maxW, size, weight, family, align, color, track){
+  let fs = size;
+  const set = () => { ctx.font = `${weight} ${fs}px ${family}`; if ("letterSpacing" in ctx) ctx.letterSpacing = (track*fs).toFixed(2) + "px"; };
+  set(); const w = ctx.measureText(text).width; if (w > maxW){ fs *= maxW/w; set(); }
+  ctx.textAlign = align; ctx.textBaseline = "alphabetic"; ctx.fillStyle = color; ctx.fillText(text, x, y);
+  if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
+  return fs;
+}
+/* one renderer for every export + the export preview */
+function renderLayout(ctx, W, H, layout, phase, seed = state.seed, opaque = false){
+  let bg = state.bg; if (opaque && bg === "clear") bg = "dark";
+  ctx.save(); ctx.clearRect(0,0,W,H);
+  const light = bg === "light";
+  if (bg === "dark" || light){ ctx.fillStyle = light ? "#F3F2EE" : "#0A0A0A"; ctx.fillRect(0,0,W,H); }
+  if (layout === "avatar"){
+    if (bg === "fill"){ const C = scr("full", W, W); paintFrame(C, seed, phase); if (state.grain) drawGrain(C.getContext("2d"),0,0,W,W,phase,W); ctx.drawImage(C,0,0); }
+    else composeAvatar(ctx, seed, 0, 0, W, phase);
+    ctx.restore(); return;
+  }
+  if (bg === "fill") fullBleed(ctx, W, H, seed, phase);
+  if (bg === "fill" && layout !== "post"){ ctx.restore(); return; }        // pure gradient wallpaper / header
+  if (bg === "fill"){ ctx.fillStyle = "rgba(0,0,0,.3)"; ctx.fillRect(0,0,W,H); }
+  const ink = light ? "#0A0A0A" : "#F4F4F4", mute = light ? "rgba(10,10,10,.5)" : "rgba(244,244,244,.56)";
+  const name = state.tName.trim() || String(seed), line = state.tLine.trim(), foot = state.tFoot.trim();
+  const num = "#" + String(toSeed(seed) % 1000).padStart(3, "0");
+  if (layout === "post" || layout === "wallpaper"){
+    const post = layout === "post", A = W*(post ? .5 : .56), ay = post ? H*.14 : H*.26;
+    composeAvatar(ctx, seed, (W-A)/2, ay, A, phase);
+    const ny = ay + A + W*(post ? .15 : .17);
+    fitText(ctx, name, W/2, ny, W*.84, W*.085, 800, FONT, "center", ink, -.035);
+    if (line) fitText(ctx, line, W/2, ny + W*.072, W*.8, W*.032, 500, MONO, "center", mute, 0);
+    const fy = H - W*.07;
+    if (foot) fitText(ctx, foot, W*.07, fy, W*.5, W*.026, 500, MONO, "left", mute, 0);
+    fitText(ctx, num, W*.93, fy, W*.3, W*.026, 500, MONO, "right", mute, 0);
+  } else {
+    const A = H*.64, ax = W - A - H*.2, ay = (H-A)/2, lx = H*.2, mw = ax - lx - H*.2;
+    composeAvatar(ctx, seed, ax, ay, A, phase);
+    fitText(ctx, name, lx, H*.57, mw, H*.2, 800, FONT, "left", ink, -.04);
+    if (line) fitText(ctx, line, lx, H*.57 + H*.13, mw, H*.064, 500, MONO, "left", mute, 0);
+    if (foot) fitText(ctx, foot, lx, H*.22, mw, H*.05, 500, MONO, "left", mute, 0);
+  }
+  ctx.restore();
+}
+
+/* ============================== EXPORT ============================== */
+const SIZES = {
+  avatar:   { base:null,        png:[512,1024,2000,4000], mp4:[720,1080,1440], gif:[320,480,600] },
+  post:     { base:[1080,1350], png:[1,2], mp4:[1], gif:[.4,.5] },
+  wallpaper:{ base:[1080,1920], png:[1,2], mp4:[1], gif:[1/3,.5] },
+  header:   { base:[1500,500],  png:[1,2], mp4:[1], gif:[.4,.6] },
+};
+const sizePick = {};
+function sizeList(){
+  const L = SIZES[state.layout];
+  return L[state.format].map(v => { const w = L.base ? Math.round(L.base[0]*v/2)*2 : v, h = L.base ? Math.round(L.base[1]*v/2)*2 : v; return { w, h, label: `${w} × ${h}` }; });
+}
+function defaultIdx(){ return state.layout === "avatar" ? { png:2, mp4:1, gif:1 }[state.format] : (state.format === "gif" ? 1 : 0); }
+function curSize(){ const list = sizeList(), k = state.layout+"|"+state.format; let i = sizePick[k]; if (i == null || i >= list.length) i = defaultIdx(); return list[Math.min(i, list.length-1)]; }
+const FMT = { png:"PNG", mp4:"Video", gif:"GIF" };
+function fname(ext, seed = state.seed){ return `sphera-${state.layout}-${slug(seed)}.${ext}`; }
+
+let dlCap = null;
+try { if (window.claude && window.claude.use) window.claude.use("downloads").then(d => { dlCap = d; }).catch(() => {}); } catch(e){}
+async function saveBlob(b, name){
+  if (dlCap){
+    try { await dlCap.save({ filename: name, data: b }); toast("Saved " + name); }
+    catch(e){
+      const c = e && e.code;
+      toast(c === "declined" ? "Download cancelled" : c === "rate_limited" ? "One moment, then try again"
+        : c === "host_unavailable" ? "Open this page in a browser or on a computer to save files" : "Couldn't save " + name);
+    }
+    return;
+  }
+  const url = URL.createObjectURL(b), a = el("a");
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  toast("Downloaded " + name);
+}
+function download(canvas, name){ canvas.toBlob(b => b ? saveBlob(b, name) : toast("Couldn't make the image"), "image/png"); }
+async function copyCanvas(canvas){
+  try{ const blob = await new Promise(r => canvas.toBlob(r, "image/png")); await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]); toast("PNG copied"); }
+  catch(e){ toast("Clipboard blocked here, use Export"); }
+}
+async function copyText(t, msg){
+  try{ await navigator.clipboard.writeText(t); toast(msg || "Copied"); }
+  catch(e){ const ta = el("textarea"); ta.value = t; document.body.appendChild(ta); ta.select(); try{ document.execCommand("copy"); toast(msg || "Copied"); }catch(_){ toast("Copy blocked"); } ta.remove(); }
+}
+let tt; function toast(m){ const e = $("#toast"); e.textContent = m; e.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => e.classList.remove("show"), 2000); }
+const yieldUI = () => new Promise(r => setTimeout(r, 0));
+
+let busy = false;
+function setBusy(p, what){
+  const b1 = $("#expBtn"), b2 = $("#stageExp");
+  [b1, b2].forEach(b => b.classList.toggle("busy", p !== null));
+  if (p === null){ updateExportLabels(); return; }
+  const t = `${what} ${Math.round(p*100)}%`; b1.textContent = t; $("#stageExpLabel").textContent = t;
+}
+function updateExportLabels(){
+  const { w, h } = curSize();
+  $("#expBtn").textContent = `Export ${FMT[state.format]} · ${w} × ${h}`;
+  $("#stageExpLabel").textContent = `Export ${FMT[state.format]}`;
+}
+async function doExport(){
+  if (busy) return;
+  const { w, h } = curSize();
+  if (state.format === "png"){
+    const c = el("canvas"); c.width = w; c.height = h;
+    renderLayout(c.getContext("2d"), w, h, state.layout, state.motion === "off" ? null : curPhase());
+    download(c, fname("png")); return;
+  }
+  busy = true;
+  try { if (state.format === "mp4") await recordVideo(w, h); else await makeGif(w, h); }
+  catch(e){ console.error(e); toast("Export failed: " + (e && e.message || e)); }
+  busy = false; setBusy(null);
+}
+
+/* ---------- video (MP4 where possible, else WebM) ---------- */
+const VIDEO_TYPES = ["video/mp4;codecs=avc1.42E01E","video/mp4;codecs=avc1","video/mp4","video/webm;codecs=vp9","video/webm;codecs=vp8","video/webm"];
+function videoMime(){ return window.MediaRecorder ? (VIDEO_TYPES.find(t => MediaRecorder.isTypeSupported(t)) || "") : ""; }
+async function recordVideo(W, H){
+  if (state.motion === "off"){ toast("Turn Motion on to record a video"); return; }
+  const mime = videoMime();
+  if (!mime || !HTMLCanvasElement.prototype.captureStream){ toast("This browser can't record video, try Chrome"); return; }
+  const seed = state.seed, loops = state.loops;
+  const rc = el("canvas"); rc.width = W; rc.height = H;
+  rc.style.cssText = "position:fixed;left:-99999px;top:0;width:2px;height:2px;opacity:0;pointer-events:none";
+  document.body.appendChild(rc);
+  const rctx = rc.getContext("2d");
+  const draw = ph => renderLayout(rctx, W, H, state.layout, ph, seed, true);
+  draw(0);
+  const stream = rc.captureStream(30);
+  const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: Math.max(W,H) >= 1080 ? 16e6 : 8e6 });
+  const chunks = []; rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  const stopped = new Promise(r => rec.onstop = r);
+  const dur = state.loop * loops * 1000;
+  setBusy(0, "Recording");
+  rec.start(250);
+  const start = performance.now();
+  await new Promise(done => {
+    const step = () => { const t = performance.now() - start; if (t >= dur){ draw(0); done(); return; } draw((t/1000/state.loop) % 1); setBusy(t/dur, "Recording"); requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  });
+  await new Promise(r => setTimeout(r, 150));
+  rec.stop(); await stopped; stream.getTracks().forEach(t => t.stop()); rc.remove();
+  saveBlob(new Blob(chunks, { type: mime.split(";")[0] }), fname(mime.includes("mp4") ? "mp4" : "webm", seed));
+}
+
+/* ---------- GIF (own encoder: median-cut palette, ordered dither, LZW) ---------- */
+class ByteW{
+  constructor(){ this.b = new Uint8Array(1<<20); this.n = 0; }
+  grow(k){ if (this.n + k > this.b.length){ let L = this.b.length*2; while (L < this.n+k) L *= 2; const nb = new Uint8Array(L); nb.set(this.b); this.b = nb; } }
+  byte(v){ this.grow(1); this.b[this.n++] = v; }
+  u16(v){ this.byte(v & 255); this.byte((v >> 8) & 255); }
+  str(s){ for (const ch of s) this.byte(ch.charCodeAt(0)); }
+  out(){ return this.b.slice(0, this.n); }
+}
+function medianCut(s, n){
+  const N = s.length/3; if (!N) return [[0,0,0]];
+  const stat = b => { const mn=[255,255,255], mx=[0,0,0];
+    for (const i of b.idx) for (let c=0;c<3;c++){ const v=s[i*3+c]; if (v<mn[c]) mn[c]=v; if (v>mx[c]) mx[c]=v; }
+    const rg = [mx[0]-mn[0], mx[1]-mn[1], mx[2]-mn[2]], m = Math.max(...rg); b.ch = rg.indexOf(m); b.score = m*Math.sqrt(b.idx.length); return b; };
+  let boxes = [stat({ idx: Uint32Array.from({ length: N }, (_, i) => i) })];
+  while (boxes.length < n){
+    let bi = -1, best = 0; boxes.forEach((b,i) => { if (b.idx.length > 1 && b.score > best){ best = b.score; bi = i; } });
+    if (bi < 0) break;
+    const b = boxes[bi], ch = b.ch, arr = Array.from(b.idx).sort((a,c) => s[a*3+ch] - s[c*3+ch]), m = arr.length >> 1;
+    boxes.splice(bi, 1, stat({ idx: Uint32Array.from(arr.slice(0,m)) }), stat({ idx: Uint32Array.from(arr.slice(m)) }));
+  }
+  return boxes.map(b => { let r=0,g=0,bb=0; for (const i of b.idx){ r+=s[i*3]; g+=s[i*3+1]; bb+=s[i*3+2]; } const k=b.idx.length; return [Math.round(r/k), Math.round(g/k), Math.round(bb/k)]; });
+}
+const LZ_CODE = new Int16Array(1<<20), LZ_GEN = new Int32Array(1<<20); let lzGen = 0;
+function lzw(ix, minCode, w){
+  const clear = 1 << minCode, eoi = clear + 1; let size = minCode + 1, next = eoi + 1; lzGen++;
+  const out = []; let buf = 0, cnt = 0;
+  const emit = c => { buf |= c << cnt; cnt += size; while (cnt >= 8){ out.push(buf & 255); buf >>>= 8; cnt -= 8; } };
+  emit(clear);
+  let prefix = ix[0];
+  for (let i = 1; i < ix.length; i++){
+    const k = ix[i], key = (prefix << 8) | k;
+    if (LZ_GEN[key] === lzGen){ prefix = LZ_CODE[key]; continue; }
+    emit(prefix);
+    if (next === 4096){ emit(clear); next = eoi + 1; size = minCode + 1; lzGen++; }
+    else { if (next >= (1 << size)) size++; LZ_GEN[key] = lzGen; LZ_CODE[key] = next++; }
+    prefix = k;
+  }
+  emit(prefix); emit(eoi); if (cnt > 0) out.push(buf & 255);
+  w.byte(minCode);
+  for (let i = 0; i < out.length; i += 255){ const n = Math.min(255, out.length - i); w.byte(n); for (let j = 0; j < n; j++) w.byte(out[i+j]); }
+  w.byte(0);
+}
+async function makeGif(W, H){
+  const seed = state.seed, fps = 20, anim = state.motion !== "off";
+  const frames = anim ? Math.max(2, Math.round(state.loop * fps)) : 1;
+  const transparent = state.bg === "clear";
+  const c = el("canvas"); c.width = W; c.height = H;
+  const ctx = c.getContext("2d", { willReadFrequently: true });
+  setBusy(0, "GIF");
+  const samp = [], sf = anim ? 6 : 1, step = Math.max(1, Math.floor(W*H/16000));
+  for (let k = 0; k < sf; k++){
+    renderLayout(ctx, W, H, state.layout, anim ? k/sf : null, seed);
+    const d = ctx.getImageData(0,0,W,H).data;
+    for (let i = 0; i < W*H; i += step){ const o = i*4; if (transparent && d[o+3] < 128) continue; samp.push(d[o], d[o+1], d[o+2]); }
+    await yieldUI();
+  }
+  const pal = medianCut(samp, transparent ? 255 : 256); while (pal.length < 256) pal.push([0,0,0]);
+  const look = new Int16Array(32768).fill(-1);
+  const nearest = key => { const r=((key>>10)&31)*8+4, g=((key>>5)&31)*8+4, b=(key&31)*8+4; let bi=0, bd=1e9;
+    for (let i = 0; i < (transparent ? 255 : 256); i++){ const p = pal[i], dr=p[0]-r, dg=p[1]-g, db=p[2]-b, dd=dr*dr*3+dg*dg*4+db*db*2; if (dd < bd){ bd = dd; bi = i; } } return bi; };
+  const w = new ByteW();
+  w.str("GIF89a"); w.u16(W); w.u16(H); w.byte(0xF7); w.byte(0); w.byte(0);
+  for (const [r,g,b] of pal){ w.byte(r); w.byte(g); w.byte(b); }
+  if (anim){ w.byte(0x21); w.byte(0xFF); w.byte(11); w.str("NETSCAPE2.0"); w.byte(3); w.byte(1); w.u16(0); w.byte(0); }
+  const idx = new Uint8Array(W*H), B = [0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5], delay = Math.round(100/fps);
+  for (let f = 0; f < frames; f++){
+    renderLayout(ctx, W, H, state.layout, anim ? f/frames : null, seed);
+    const d = ctx.getImageData(0,0,W,H).data;
+    for (let y = 0, p = 0; y < H; y++){
+      for (let x = 0; x < W; x++, p++){
+        const o = p*4;
+        if (transparent && d[o+3] < 128){ idx[p] = 255; continue; }
+        const t = (B[((y&3)<<2)|(x&3)] - 7.5) * .9;
+        let r = d[o]+t, g = d[o+1]+t, b = d[o+2]+t;
+        r = r<0?0:r>255?255:r; g = g<0?0:g>255?255:g; b = b<0?0:b>255?255:b;
+        const key = ((r>>3)<<10) | ((g>>3)<<5) | (b>>3);
+        let v = look[key]; if (v < 0) v = look[key] = nearest(key); idx[p] = v;
+      }
+    }
+    w.byte(0x21); w.byte(0xF9); w.byte(4); w.byte(transparent ? ((2<<2)|1) : (1<<2)); w.u16(delay); w.byte(transparent ? 255 : 0); w.byte(0);
+    w.byte(0x2C); w.u16(0); w.u16(0); w.u16(W); w.u16(H); w.byte(0);
+    lzw(idx, 8, w);
+    setBusy((f+1)/frames, "GIF");
+    await yieldUI();
+  }
+  w.byte(0x3B);
+  saveBlob(new Blob([w.out()], { type: "image/gif" }), fname("gif", seed));
+}
+
+/* ============================== VIEWS ============================== */
+function renderStage(){
+  const seed = state.seed;
+  const wrap = $("#bigWrap"); wrap.innerHTML = "";
+  wrap.appendChild(makeAvatar(seed, state.size, { kind: "stage" }));
+  $("#stageSeedNum").textContent = "seed " + toSeed(seed);
+  $("#stageNum").textContent = "#" + String(toSeed(seed) % 1000).padStart(3, "0");
+  const pal = generatePalette(seed, { colors: state.custom ? state.colors : undefined });
+  const row = $("#paletteRow"); row.innerHTML = "";
+  pal.colors.forEach(hex => { const b = el("button","chip"); b.innerHTML = `<i style="background:${hex}"></i>${hex}`; b.title = "Copy " + hex; b.onclick = () => copyText(hex, hex + " copied"); row.appendChild(b); });
+  const h = el("span","harmony"); h.textContent = pal.harmony; row.appendChild(h);
+  const tw = $("#twins"); tw.innerHTML = "";
+  ["mesh","dither"].forEach(p => {
+    const b = el("button", "twin" + (state.pattern === p ? " on" : ""));
+    b.appendChild(makeAvatar(seed, 36, { pattern: p, kind: "stage" }));
+    const s = el("span"); s.textContent = p === "mesh" ? "gradient" : "dither"; b.appendChild(s);
+    b.onclick = () => setPattern(p); tw.appendChild(b);
+  });
+  renderCode();
+}
+function renderCode(){
+  const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");
+  const seedVal = /^\d+$/.test(state.seed) && state.seed.length < 10 ? `{${state.seed}}` : `"${esc(state.seed)}"`;
+  const parts = [`<span class="a">seed</span>=<span class="v">${seedVal}</span>`, `<span class="a">size</span>=<span class="v">{${state.size}}</span>`];
+  if (state.pattern === "dither") parts.push(`<span class="a">pattern</span>=<span class="v">"dither"</span>`);
+  if (state.shape === "rounded") parts.push(`<span class="a">radius</span>=<span class="v">{${Math.round(state.size*state.rounded/100)}}</span>`);
+  if (state.shape === "square") parts.push(`<span class="a">radius</span>=<span class="v">{0}</span>`);
+  if (state.custom) parts.push(`<span class="a">colors</span>=<span class="v">{[${state.colors.map(c=>`"${c}"`).join(", ")}]}</span>`);
+  if (state.p3) parts.push(`<span class="a">p3</span>`);
+  const extras = [];
+  if (!["circle","rounded","square"].includes(state.shape)) extras.push(state.shape === "text" ? `"${esc(state.maskText)}" text shape` : state.shape + " shape");
+  if (state.grain) extras.push("grain"); if (state.gloss) extras.push("gloss"); if (state.ring) extras.push("glow ring");
+  if (state.dot !== "none") extras.push(state.dot + " dot");
+  if (state.motion !== "off") extras.push(`${state.style} motion ${state.loop}s`);
+  $("#code").innerHTML = `<span class="t">&lt;GradientAvatar</span>\n  ${parts.join("\n  ")}\n<span class="t">/&gt;</span>` +
+    (extras.length ? `\n\n<span class="k">// 1655 add-ons: ${esc(extras.join(", "))}</span>` : "");
+}
+
+let gallerySeeds = [];
+function newGallery(n = 60){ gallerySeeds = Array.from({ length: n }, randomSeed); }
+function tile(s, i){
+  const t = el("div", "tile" + (s === state.seed ? " sel" : ""));
+  t.innerHTML = `<span class="n">${String(i+1).padStart(3,"0")}</span><span class="s"></span>`;
+  t.querySelector(".s").textContent = s;
+  t.appendChild(makeAvatar(s, 76));
+  t.onclick = () => { setSeed(s); window.scrollTo({ top: 0, behavior: "smooth" }); };
+  return t;
+}
+function renderGallery(){ const g = $("#grid"); g.innerHTML = ""; const f = document.createDocumentFragment(); gallerySeeds.forEach((s,i) => f.appendChild(tile(s,i))); g.appendChild(f); }
+function renderSizes(){
+  const box = $("#sizes"); box.innerHTML = "";
+  [16,24,32,48,64,96,160,240].forEach(sz => { const f = el("figure"); f.appendChild(makeAvatar(state.seed, sz)); const c = el("figcaption"); c.textContent = sz + "px"; f.appendChild(c); box.appendChild(f); });
+}
+function batchSeeds(){ return $("#batchText").value.split("\n").map(s => s.trim()).filter(Boolean).slice(0, 200); }
+function renderBatch(){
+  const list = batchSeeds();
+  $("#batchCount").textContent = list.length + (list.length === 1 ? " avatar" : " avatars");
+  const box = $("#people"); box.innerHTML = "";
+  list.forEach(s => {
+    const row = el("div","person"); row.appendChild(makeAvatar(s, 42));
+    const m = el("div","meta"); m.innerHTML = `<div></div><span>${generatePalette(s,{colors: state.custom?state.colors:undefined}).harmony} · seed ${toSeed(s)}</span>`; m.firstChild.textContent = s; row.appendChild(m);
+    const open = el("button","iconbtn"); open.title = "Open in editor"; open.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17 17 7M8 7h9v9"/></svg>';
+    open.onclick = () => { setSeed(s); window.scrollTo({ top: 0, behavior: "smooth" }); };
+    const dl = el("button","iconbtn"); dl.title = "Download 1024px PNG"; dl.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>';
+    dl.onclick = () => { const c = el("canvas"); c.width = c.height = 1024; renderLayout(c.getContext("2d"), 1024, 1024, "avatar", state.motion === "off" ? null : curPhase(), s); download(c, `sphera-avatar-${slug(s)}.png`); };
+    row.append(open, dl); box.appendChild(row);
+  });
+}
+function downloadSheet(){
+  const list = batchSeeds(); if (!list.length) return toast("Add some names first");
+  const cols = Math.min(6, list.length), cell = 300, pad = 40, label = 50, rows = Math.ceil(list.length/cols);
+  const c = el("canvas"); c.width = cols*cell + pad*2; c.height = rows*(cell+label) + pad*2;
+  const ctx = c.getContext("2d"); ctx.fillStyle = "#0A0A0A"; ctx.fillRect(0,0,c.width,c.height);
+  const ph = state.motion === "off" ? null : curPhase();
+  list.forEach((s,i) => {
+    const x = pad + (i%cols)*cell, y = pad + Math.floor(i/cols)*(cell+label);
+    composeAvatar(ctx, s, x+40, y+20, 220, ph);
+    fitText(ctx, s.length > 26 ? s.slice(0,25)+"…" : s, x+cell/2, y+278, cell-30, 18, 600, FONT, "center", "#cfcfcf", 0);
+  });
+  fitText(ctx, "1655.studio", c.width-16, c.height-14, 200, 14, 500, MONO, "right", "#5c5c5c", 0);
+  download(c, "sphera-sheet.png");
+}
+function renderTab(){ if (state.tab === "gallery") renderGallery(); if (state.tab === "sizes") renderSizes(); if (state.tab === "batch") renderBatch(); }
+
+/* export studio UI */
+function renderExportUI(){
+  const sel = $("#sizeSel"), list = sizeList(), cur = curSize();
+  sel.innerHTML = list.map((o,i) => `<option value="${i}" ${o.w===cur.w&&o.h===cur.h?"selected":""}>${o.label}${state.layout!=="avatar"&&i===0&&state.format!=="gif"?" (native)":""}</option>`).join("");
+  const av = state.layout === "avatar";
+  $("#bgFillBtn").textContent = av ? "Full square" : "Gradient";
+  $("#textFields").style.display = av ? "none" : "";
+  $("#loopsRow").style.display = state.format === "mp4" ? "" : "none";
+  const notes = {
+    fill: av ? "A full square of gradient. Shape, ring and dot are skipped, the way most apps want avatars." : state.layout === "post" ? "The avatar sits on a soft blow-up of its own gradient." : "A pure full-bleed gradient, no text.",
+    clear: state.format === "mp4" ? "Videos can't be transparent, so this exports on dark." : state.format === "gif" ? "GIF transparency has hard edges. Dark or Light looks smoother." : "Transparent around the shape.",
+    dark: "", light: "",
+  };
+  $("#bgNote").textContent = notes[state.bg] || "";
+  const mime = videoMime();
+  $("#fmtNote").textContent = state.format === "mp4"
+    ? (state.motion === "off" ? "Turn Motion on to record a video. " : "") + (mime ? `Saves as ${mime.includes("mp4") ? "MP4" : "WebM"}, records in real time (${state.loop * state.loops}s).` : "This browser can't record video. Try Chrome.")
+    : state.format === "gif" ? (state.motion === "off" ? "Motion is off, so this makes a still GIF." : `One seamless ${state.loop}s loop at 20fps that repeats forever.`)
+    : state.motion === "off" ? "" : "Saves the frame showing right now. Turn Motion off for the exact still.";
+  updateExportLabels();
+  renderExpPreview();
+}
+function renderExpPreview(){
+  const L = state.layout, base = SIZES[L].base || [1,1];
+  const box = $("#expStage"), maxW = Math.min((box.clientWidth || 360) - 48, 380), maxH = 360;
+  const ar = base[0]/base[1]; let pw = maxW, ph = pw/ar; if (ph > maxH){ ph = maxH; pw = ph*ar; }
+  const dpr = Math.min(2, window.devicePixelRatio || 1), c = $("#expCanvas");
+  const W = Math.round(pw*dpr), H = Math.round(ph*dpr);
+  if (c.width !== W || c.height !== H){ c.width = W; c.height = H; }
+  c.style.width = pw + "px"; c.style.height = ph + "px";
+  renderLayout(c.getContext("2d"), W, H, L, state.motion === "off" ? null : curPhase(), state.seed, state.format === "mp4");
+  const { w, h } = curSize();
+  $("#expMeta").textContent = `${w} × ${h} · ${FMT[state.format]}`;
+}
+
+/* ============================== LOOP ============================== */
+let lastExp = 0;
+function tick(now){
+  if (state.motion !== "off"){
+    const ph = curPhase();
+    for (const en of entries){
+      if (!en.c.isConnected){ entries.delete(en); io.unobserve(en.c); continue; }
+      if (en.vis) drawEntry(en, ph);
+    }
+    if (!busy && now - lastExp > 66){ lastExp = now; renderExpPreview(); }
+  }
+  requestAnimationFrame(tick);
+}
+
+/* ============================== STATE ============================== */
+function renderAll(){
+  document.body.classList.toggle("moving", state.motion !== "off");
+  renderStage(); renderTab(); renderExportUI();
+}
+let allT; function soon(){ renderStage(); renderExpPreview(); clearTimeout(allT); allT = setTimeout(() => { renderTab(); renderExportUI(); }, 140); }
+let stageT;
+function setSeed(s){
+  state.seed = s; if ($("#seed").value !== s) $("#seed").value = s;
+  renderStage(); renderExpPreview();
+  clearTimeout(stageT);
+  stageT = setTimeout(() => {
+    if (state.tab === "sizes") renderSizes();
+    if (state.tab === "gallery") document.querySelectorAll(".tile").forEach(t => t.classList.toggle("sel", t.querySelector(".s").textContent === s));
+  }, 60);
+}
+function segOn(sel, v){ document.querySelectorAll(sel + " button").forEach(b => b.classList.toggle("on", b.dataset.v === v)); }
+function setPattern(p){ state.pattern = p; segOn("#patternSeg", p); $("#blurGroup").classList.toggle("off", p === "dither"); renderAll(); }
+function setMotion(m){ state.motion = m; segOn("#motionSeg", m); $("#motionBody").classList.toggle("off", m === "off"); renderAll(); }
+function setShape(s){
+  state.shape = s; segOn("#shapeSeg", s);
+  $("#roundRow").style.display = s === "rounded" ? "" : "none";
+  $("#textRow").style.display = s === "text" ? "" : "none";
+  $("#logoRow").style.display = s === "logo" ? "" : "none";
+  $("#blobNote").style.display = s === "blob" ? "" : "none";
+  $("#shapeOut").textContent = s === "rounded" ? `rounded ${state.rounded}%` : s;
+  renderAll();
+}
+function processLogo(){
+  const img = state.logoImg; if (!img) return;
+  const N = 1024, c = el("canvas"); c.width = c.height = N;
+  const x = c.getContext("2d", { willReadFrequently: true });
+  const iw = img.naturalWidth || img.width || N, ih = img.naturalHeight || img.height || N, k = Math.min(N*.9/iw, N*.9/ih);
+  x.drawImage(img, (N-iw*k)/2, (N-ih*k)/2, iw*k, ih*k);
+  const d = x.getImageData(0,0,N,N), p = d.data;
+  let hasAlpha = false; for (let i = 3; i < p.length; i += 4*37) if (p[i] < 250){ hasAlpha = true; break; }
+  const mode = state.logoMode === "auto" ? (hasAlpha ? "alpha" : "dark") : state.logoMode;
+  for (let i = 0; i < p.length; i += 4){
+    const lum = .299*p[i] + .587*p[i+1] + .114*p[i+2], a = p[i+3];
+    let v = mode === "alpha" ? a : mode === "dark" ? (255-lum)*a/255 : lum*a/255;
+    if (mode !== "alpha") v = Math.max(0, Math.min(255, (v-30)*1.3));
+    p[i] = p[i+1] = p[i+2] = 255; p[i+3] = v;
+  }
+  x.putImageData(d, 0, 0);
+  state.logo = c; state.logoVer++;
+}
+
+/* colours editor */
+function renderColorsEditor(){
+  const box = $("#colors"); box.innerHTML = ""; box.classList.toggle("off", !state.custom);
+  state.colors.forEach((hex, i) => {
+    const w = el("label","cswatch"); w.style.background = hex; w.title = hex;
+    const inp = el("input"); inp.type = "color"; inp.value = hex.toLowerCase();
+    inp.oninput = e => { state.colors[i] = e.target.value.toUpperCase(); w.style.background = state.colors[i]; soon(); };
+    const x = el("button","x"); x.textContent = "×"; x.title = "Remove";
+    x.onclick = e => { e.preventDefault(); if (state.colors.length <= 1) return toast("Keep at least one colour"); state.colors.splice(i,1); renderColorsEditor(); renderAll(); };
+    w.append(inp, x); box.appendChild(w);
+  });
+  if (state.colors.length < 8){ const add = el("button","cadd"); add.textContent = "+"; add.title = "Add colour"; add.onclick = () => { state.colors.push(hslToHex(Math.random()*360, 85, 60)); renderColorsEditor(); renderAll(); }; box.appendChild(add); }
+}
+function useColors(cols){ state.colors = cols.slice(); state.custom = true; $("#customSw").classList.add("on"); renderColorsEditor(); renderAll(); }
+function renderPresets(){
+  const box = $("#presets"); box.innerHTML = "";
+  PRESETS.forEach(([name, cols]) => { const b = el("button","preset"); b.innerHTML = `<i>${cols.map(c => `<b style="background:${c}"></b>`).join("")}</i>${name}`; b.onclick = () => useColors(cols); box.appendChild(b); });
+  const fs = el("button","preset"); fs.textContent = "From this seed"; fs.onclick = () => useColors(generatePalette(state.seed).colors); box.appendChild(fs);
+}
+
+/* ============================== WIRING ============================== */
+$("#seed").addEventListener("input", e => { const v = e.target.value; if (v === "") return; state.seed = v; renderStage(); renderExpPreview(); clearTimeout(stageT); stageT = setTimeout(() => { if (state.tab === "sizes") renderSizes(); }, 80); });
+$("#randomBtn").onclick = () => setSeed(randomSeed());
+$("#copyImg").onclick = () => { const { w, h } = curSize(), k = Math.min(1, 1200/Math.max(w,h)); const c = el("canvas"); c.width = Math.round(w*k); c.height = Math.round(h*k); renderLayout(c.getContext("2d"), c.width, c.height, state.layout, state.motion === "off" ? null : curPhase()); copyCanvas(c); };
+$("#stageExp").onclick = doExport;
+$("#expBtn").onclick = doExport;
+$("#copyCode").onclick = () => copyText($("#code").textContent, "Code copied");
+
+document.querySelectorAll("#patternSeg button").forEach(b => b.onclick = () => setPattern(b.dataset.v));
+document.querySelectorAll("#shapeSeg button").forEach(b => b.onclick = () => { if (b.dataset.v === "logo" && !state.logo) $("#logoFile").click(); setShape(b.dataset.v); });
+$("#radius").oninput = e => { state.rounded = +e.target.value; $("#shapeOut").textContent = `rounded ${state.rounded}%`; soon(); };
+let mt; $("#maskText").oninput = e => { state.maskText = e.target.value || "1655"; clearTimeout(mt); mt = setTimeout(soon, 60); };
+$("#logoFile").onchange = e => {
+  const f = e.target.files && e.target.files[0]; if (!f) return;
+  const url = URL.createObjectURL(f), img = new Image();
+  img.onload = () => { state.logoImg = img; processLogo(); $("#logoLabel").textContent = f.name.length > 16 ? f.name.slice(0,15) + "…" : f.name; setShape("logo"); toast("Logo loaded"); };
+  img.onerror = () => toast("Couldn't read that image");
+  img.src = url;
+};
+$("#logoMode").onchange = e => { state.logoMode = e.target.value; if (state.logoImg){ processLogo(); renderAll(); } };
+
+const sw = (id, key, after) => $(id).onclick = e => { state[key] = !state[key]; e.currentTarget.classList.toggle("on", state[key]); if (after) after(); renderAll(); };
+sw("#grainSw", "grain", () => $("#grain").classList.toggle("off", !state.grain));
+sw("#glossSw", "gloss", () => $("#gloss").classList.toggle("off", !state.gloss));
+sw("#ringSw", "ring");
+sw("#p3Sw", "p3");
+$("#grain").oninput = e => { state.grainAmt = +e.target.value/100; document.querySelectorAll(".av .grain").forEach(g => g.style.opacity = state.grainAmt * (+g.dataset.k || 1)); renderExpPreview(); };
+$("#gloss").oninput = e => { state.glossAmt = +e.target.value/100; document.querySelectorAll(".av .gloss").forEach(g => g.style.opacity = state.glossAmt); renderExpPreview(); };
+document.querySelectorAll("#dotSeg button").forEach(b => b.onclick = () => { state.dot = b.dataset.v; segOn("#dotSeg", state.dot); renderAll(); });
+
+document.querySelectorAll("#motionSeg button").forEach(b => b.onclick = () => setMotion(b.dataset.v));
+document.querySelectorAll("#styleSeg button").forEach(b => b.onclick = () => { state.style = b.dataset.v; segOn("#styleSeg", state.style); renderCode(); });
+$("#loop").oninput = e => { const ph = curPhase(); state.loop = +e.target.value; t0 = performance.now() - ph*state.loop*1000; $("#loopOut").textContent = state.loop + "s"; renderCode(); renderExportUI(); };
+$("#amt").oninput = e => { state.amt = +e.target.value/100; $("#amtOut").textContent = e.target.value + "%"; };
+$("#size").oninput = e => { state.size = +e.target.value; $("#sizeOut").textContent = state.size + "px"; renderStage(); };
+$("#blur").oninput = e => { state.blurMul = +e.target.value/100; $("#blurOut").textContent = e.target.value + "%"; soon(); };
+$("#customSw").onclick = e => { state.custom = !state.custom; e.currentTarget.classList.toggle("on", state.custom); renderColorsEditor(); renderAll(); };
+
+document.querySelectorAll("#layoutSeg button").forEach(b => b.onclick = () => { state.layout = b.dataset.v; segOn("#layoutSeg", state.layout); renderExportUI(); });
+document.querySelectorAll("#formatSeg button").forEach(b => b.onclick = () => { state.format = b.dataset.v; segOn("#formatSeg", state.format); renderExportUI(); });
+document.querySelectorAll("#bgSeg button").forEach(b => b.onclick = () => { state.bg = b.dataset.v; segOn("#bgSeg", state.bg); renderExportUI(); });
+$("#sizeSel").onchange = e => { sizePick[state.layout+"|"+state.format] = +e.target.value; renderExportUI(); };
+$("#loopsSel").onchange = e => { state.loops = +e.target.value; renderExportUI(); };
+["tName","tLine","tFoot"].forEach(id => $("#"+id).oninput = e => { state[id] = e.target.value; renderExpPreview(); });
+
+document.querySelectorAll("#tabSeg button").forEach(b => b.onclick = () => {
+  state.tab = b.dataset.v; segOn("#tabSeg", state.tab);
+  document.querySelectorAll(".panel").forEach(p => p.classList.toggle("on", p.id === "p-" + state.tab));
+  $("#shuffleBtn").style.visibility = state.tab === "gallery" ? "visible" : "hidden";
+  renderTab();
+});
+$("#shuffleBtn").onclick = () => { newGallery(gallerySeeds.length || 60); renderGallery(); };
+$("#moreBtn").onclick = () => { const start = gallerySeeds.length, add = Array.from({ length: 30 }, randomSeed); gallerySeeds.push(...add); const f = document.createDocumentFragment(); add.forEach((s,i) => f.appendChild(tile(s, start+i))); $("#grid").appendChild(f); };
+let bt; $("#batchText").addEventListener("input", () => { clearTimeout(bt); bt = setTimeout(renderBatch, 150); });
+$("#sheetBtn").onclick = downloadSheet;
+window.addEventListener("resize", () => renderExpPreview());
+
+document.addEventListener("keydown", e => {
+  if (e.target.matches("input, textarea, select") || e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k === "r") setSeed(randomSeed());
+  else if (k === "c") $("#copyImg").click();
+  else if (k === "d") doExport();
+  else if (k === "m") setPattern(state.pattern === "mesh" ? "dither" : "mesh");
+  else if (k === "a") setMotion(state.motion === "off" ? "all" : "off");
+});
+
+/* ============================== BOOT ============================== */
+$("#seed").value = state.seed;
+segOn("#motionSeg", state.motion);
+$("#motionBody").classList.toggle("off", state.motion === "off");
+$("#grain").classList.add("off"); $("#gloss").classList.add("off");
+["#roundRow","#textRow","#logoRow","#blobNote"].forEach(s => $(s).style.display = "none");
+newGallery(60);
+renderColorsEditor();
+renderPresets();
+renderAll();
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
